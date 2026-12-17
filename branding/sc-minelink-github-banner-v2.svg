@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+  <defs>
+    <linearGradient id="horizSplit" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="48%" stop-color="#26C6FF"/>
+      <stop offset="52%" stop-color="#FF9E1B"/>
+    </linearGradient>
+    <linearGradient id="topSplit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="30%" stop-color="#26C6FF"/>
+      <stop offset="70%" stop-color="#FF9E1B"/>
+    </linearGradient>
+    <linearGradient id="botSplit" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="30%" stop-color="#FF9E1B"/>
+      <stop offset="70%" stop-color="#26C6FF"/>
+    </linearGradient>
+    <linearGradient id="diagSplit" x1="20%" y1="80%" x2="80%" y2="20%">
+      <stop offset="47%" stop-color="#26C6FF"/>
+      <stop offset="53%" stop-color="#FF9E1B"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur1"/>
+      <feGaussianBlur stdDeviation="12" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <defs>
+    <radialGradient id="bgGlowLeft" cx="26%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#10364A" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#0A0F14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bgGlowRight" cx="42%" cy="50%" r="38%">
+      <stop offset="0%" stop-color="#3D260E" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0A0F14" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="tacGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#182633" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="#0A0F14"/>
+  <rect width="1280" height="640" fill="url(#tacGrid)" opacity="0.65"/>
+  <rect width="1280" height="640" fill="url(#bgGlowLeft)"/>
+  <rect width="1280" height="640" fill="url(#bgGlowRight)"/>
+
+  <path d="M 36 72 L 36 36 L 72 36" fill="none" stroke="#26C6FF" stroke-width="2.5" opacity="0.7"/>
+  <path d="M 1208 36 L 1244 36 L 1244 72" fill="none" stroke="#FF9E1B" stroke-width="2.5" opacity="0.7"/>
+  <path d="M 36 568 L 36 604 L 72 604" fill="none" stroke="#26C6FF" stroke-width="2.5" opacity="0.7"/>
+  <path d="M 1208 604 L 1244 604 L 1244 568" fill="none" stroke="#FF9E1B" stroke-width="2.5" opacity="0.7"/>
+
+  <line x1="92" y1="36" x2="475" y2="36" stroke="#1D3344" stroke-width="1.5"/>
+  <line x1="805" y1="36" x2="1188" y2="36" stroke="#1D3344" stroke-width="1.5"/>
+  <text x="640" y="41" text-anchor="middle" fill="#46637A" font-family="Consolas, monospace" font-size="13" letter-spacing="3">SYS.LINK // SQUADRON TELEMETRY</text>
+
+  <g transform="translate(310,320) scale(0.86)">
+    <g filter="url(#glow)">
+      <path d="M -212 -102 A 236 236 0 0 1 -55 -229" fill="none" stroke="#26C6FF" stroke-width="2" opacity="0.65"/>
+      <path d="M 55 -229 A 236 236 0 0 1 212 -102" fill="none" stroke="#FF9E1B" stroke-width="2" opacity="0.65"/>
+      <path d="M 212 102 A 236 236 0 0 1 55 229" fill="none" stroke="#FF9E1B" stroke-width="2" opacity="0.65"/>
+      <path d="M -55 229 A 236 236 0 0 1 -212 102" fill="none" stroke="#26C6FF" stroke-width="2" opacity="0.65"/>
+      <circle cx="-132" cy="-196" r="6" fill="#0B1117" stroke="#26C6FF" stroke-width="2.5"/>
+      <circle cx="132" cy="196" r="6" fill="#0B1117" stroke="#FF9E1B" stroke-width="2.5"/>
+      <path d="M 0 -192 A 192 192 0 0 0 0 192" fill="none" stroke="#26C6FF" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M 0 -192 A 192 192 0 0 1 0 192" fill="none" stroke="#FF9E1B" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M 0 -148 A 148 148 0 0 0 0 148" fill="none" stroke="#26C6FF" stroke-width="3" opacity="0.9"/>
+      <path d="M 0 -148 A 148 148 0 0 1 0 148" fill="none" stroke="#FF9E1B" stroke-width="3" stroke-dasharray="18 12" opacity="0.9"/>
+      <line x1="-13.0" y1="123.3" x2="-14.2" y2="135.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-21.5" y1="122.1" x2="-22.7" y2="129.0" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-30.0" y1="120.3" x2="-31.7" y2="127.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-38.3" y1="117.9" x2="-42.0" y2="129.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-46.5" y1="115.0" x2="-49.1" y2="121.5" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-54.4" y1="111.5" x2="-57.4" y2="117.7" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-62.0" y1="107.4" x2="-68.0" y2="117.8" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-69.3" y1="102.8" x2="-73.3" y2="108.6" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-76.3" y1="97.7" x2="-80.7" y2="103.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-83.0" y1="92.1" x2="-91.0" y2="101.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-89.2" y1="86.1" x2="-94.2" y2="91.0" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-95.0" y1="79.7" x2="-100.4" y2="84.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-100.3" y1="72.9" x2="-110.0" y2="79.9" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-105.2" y1="65.7" x2="-111.1" y2="69.4" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-109.5" y1="58.2" x2="-115.7" y2="61.5" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-113.3" y1="50.4" x2="-124.2" y2="55.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-116.5" y1="42.4" x2="-123.1" y2="44.8" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-119.2" y1="34.2" x2="-125.9" y2="36.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-121.3" y1="25.8" x2="-133.0" y2="28.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-122.8" y1="17.3" x2="-129.7" y2="18.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-123.7" y1="8.6" x2="-130.7" y2="9.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-124.0" y1="0.0" x2="-136.0" y2="0.0" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-123.7" y1="-8.6" x2="-130.7" y2="-9.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-122.8" y1="-17.3" x2="-129.7" y2="-18.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-121.3" y1="-25.8" x2="-133.0" y2="-28.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-119.2" y1="-34.2" x2="-125.9" y2="-36.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-116.5" y1="-42.4" x2="-123.1" y2="-44.8" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-113.3" y1="-50.4" x2="-124.2" y2="-55.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-109.5" y1="-58.2" x2="-115.7" y2="-61.5" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-105.2" y1="-65.7" x2="-111.1" y2="-69.4" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-100.3" y1="-72.9" x2="-110.0" y2="-79.9" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-95.0" y1="-79.7" x2="-100.4" y2="-84.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-89.2" y1="-86.1" x2="-94.2" y2="-91.0" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-83.0" y1="-92.1" x2="-91.0" y2="-101.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-76.3" y1="-97.7" x2="-80.7" y2="-103.2" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-69.3" y1="-102.8" x2="-73.3" y2="-108.6" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-62.0" y1="-107.4" x2="-68.0" y2="-117.8" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-54.4" y1="-111.5" x2="-57.4" y2="-117.7" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-46.5" y1="-115.0" x2="-49.1" y2="-121.5" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-38.3" y1="-117.9" x2="-42.0" y2="-129.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-30.0" y1="-120.3" x2="-31.7" y2="-127.1" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-21.5" y1="-122.1" x2="-22.7" y2="-129.0" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <line x1="-13.0" y1="-123.3" x2="-14.2" y2="-135.3" stroke="#7CE2FF" stroke-width="2" opacity="0.9"/>
+      <path d="M 0 -86 A 86 86 0 0 0 0 86" fill="none" stroke="#26C6FF" stroke-width="3.5"/>
+      <path d="M 0 -86 A 86 86 0 0 1 0 86" fill="none" stroke="#FF9E1B" stroke-width="3.5"/>
+      <path d="M 0 -46 A 46 46 0 0 0 0 46" fill="none" stroke="#26C6FF" stroke-width="3"/>
+      <path d="M 0 -46 A 46 46 0 0 1 0 46" fill="none" stroke="#FF9E1B" stroke-width="3"/>
+      <line x1="0" y1="-258" x2="0" y2="-165" stroke="#26C6FF" stroke-width="2.5"/>
+      <line x1="0" y1="-110" x2="0" y2="-28" stroke="#26C6FF" stroke-width="2"/>
+      <line x1="0" y1="28" x2="0" y2="110" stroke="#26C6FF" stroke-width="2"/>
+      <line x1="0" y1="165" x2="0" y2="258" stroke="#26C6FF" stroke-width="2.5"/>
+      <line x1="-255" y1="0" x2="-165" y2="0" stroke="#26C6FF" stroke-width="2.5"/>
+      <line x1="-110" y1="0" x2="-28" y2="0" stroke="#26C6FF" stroke-width="2"/>
+      <line x1="28" y1="0" x2="110" y2="0" stroke="#FF9E1B" stroke-width="2"/>
+      <line x1="165" y1="0" x2="255" y2="0" stroke="#FF9E1B" stroke-width="2.5"/>
+      <line x1="0" y1="0" x2="112" y2="-112" stroke="#26C6FF" stroke-width="8.5" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="112" y2="-112" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="20" fill="#26C6FF"/>
+      <circle cx="0" cy="0" r="8" fill="#FFFFFF" opacity="0.8"/>
+      <line x1="0.0" y1="-228.0" x2="197.5" y2="-114.0" stroke="url(#topSplit)" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="197.5" y1="-114.0" x2="197.5" y2="114.0" stroke="#FF9E1B" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="197.5" y1="114.0" x2="0.0" y2="228.0" stroke="url(#botSplit)" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="0.0" y1="228.0" x2="-197.5" y2="114.0" stroke="#26C6FF" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="-197.5" y1="114.0" x2="-197.5" y2="-114.0" stroke="#26C6FF" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="-197.5" y1="-114.0" x2="0.0" y2="-228.0" stroke="#26C6FF" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="0.0" y1="-228.0" x2="197.5" y2="114.0" stroke="#FF9E1B" stroke-width="3.8" stroke-linecap="round"/>
+      <line x1="197.5" y1="114.0" x2="-197.5" y2="114.0" stroke="url(#horizSplit)" stroke-width="3.8" stroke-linecap="round"/>
+      <line x1="-197.5" y1="114.0" x2="0.0" y2="-228.0" stroke="#26C6FF" stroke-width="3.8" stroke-linecap="round"/>
+      <line x1="197.5" y1="-114.0" x2="0.0" y2="228.0" stroke="#FF9E1B" stroke-width="3.8" stroke-linecap="round"/>
+      <line x1="0.0" y1="228.0" x2="-197.5" y2="-114.0" stroke="#26C6FF" stroke-width="3.8" stroke-linecap="round"/>
+      <line x1="-197.5" y1="-114.0" x2="197.5" y2="-114.0" stroke="url(#horizSplit)" stroke-width="3.8" stroke-linecap="round"/>
+      <ellipse cx="0" cy="0" rx="262" ry="96" transform="rotate(-32)" fill="none" stroke="url(#diagSplit)" stroke-width="4.5"/>
+      <path d="M 118 -216 L 165 -216 Q 182 -216 182 -199 L 182 -178" fill="none" stroke="#FF9E1B" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="118" cy="-216" r="5" fill="#FF9E1B"/>
+      <path d="M -118 216 L -165 216 Q -182 216 -182 199 L -182 178" fill="none" stroke="#26C6FF" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="-118" cy="216" r="5" fill="#26C6FF"/>
+      <circle cx="0.0" cy="-228.0" r="11" fill="#26C6FF"/>
+      <circle cx="0.0" cy="-228.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="197.5" cy="-114.0" r="11" fill="#FF9E1B"/>
+      <circle cx="197.5" cy="-114.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="197.5" cy="114.0" r="11" fill="#FF9E1B"/>
+      <circle cx="197.5" cy="114.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="0.0" cy="228.0" r="11" fill="#26C6FF"/>
+      <circle cx="0.0" cy="228.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="-197.5" cy="114.0" r="11" fill="#26C6FF"/>
+      <circle cx="-197.5" cy="114.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="-197.5" cy="-114.0" r="11" fill="#26C6FF"/>
+      <circle cx="-197.5" cy="-114.0" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="-131" cy="-76" r="6.5" fill="#26C6FF"/>
+      <circle cx="-131" cy="76" r="6.5" fill="#26C6FF"/>
+      <circle cx="131" cy="-76" r="6.5" fill="#FF9E1B"/>
+      <circle cx="131" cy="76" r="6.5" fill="#FF9E1B"/>
+      <circle cx="66" cy="66" r="6.5" fill="#FF9E1B"/>
+      <circle cx="-66" cy="-66" r="6.5" fill="#26C6FF"/>
+    </g>
+  </g>
+
+  <g transform="translate(565,322) scale(0.96)">
+    <g filter="url(#glow)">
+      <path d="M 16 -52 L 66 -52 L 62 -41 L 20 -41 C 15 -41 13 -39 13 -36 C 13 -33 15 -31 20 -31 L 52 -31 C 62 -31 67 -26 67 -16 C 67 -6 61 0 50 0 L 2 0 L 6 -11 L 48 -11 C 53 -11 55 -13 55 -16 C 55 -19 53 -21 48 -21 L 16 -21 C 6 -21 1 -26 1 -36 C 1 -46 7 -52 16 -52 Z" fill="#26C6FF"/>
+      <polygon points="0,0 7,0 13,-11 6,-11" fill="#FF9E1B"/>
+      <polygon points="-8,0 -3,0 3,-11 -2,-11" fill="#FF9E1B"/>
+      <path d="M 98 -52 L 146 -52 L 142 -41 L 100 -41 C 94 -41 91 -37 91 -31 L 91 -21 C 91 -15 94 -11 100 -11 L 142 -11 L 146 0 L 98 0 C 85 0 78 -7 78 -20 L 78 -32 C 78 -45 85 -52 98 -52 Z" fill="#26C6FF"/>
+      <text x="172" y="-3" fill="#FFFFFF" font-family="Arial Black, Montserrat, Orbitron, Segoe UI, sans-serif" font-weight="900" font-size="60" letter-spacing="4">DATALINK</text>
+      <polygon points="22,22 108,22 118,32 32,32" fill="#3D566B"/>
+      <polygon points="2,22 14,22 24,32 12,32" fill="#3D566B"/>
+      <text x="342" y="32" text-anchor="middle" fill="#8FAEC4" font-family="Segoe UI, Roboto, Arial, sans-serif" font-weight="600" font-size="18.5" letter-spacing="4.5">TACTICAL NETWORK TELEMETRY</text>
+      <polygon points="576,22 662,22 652,32 566,32" fill="#3D566B"/>
+      <polygon points="670,22 682,22 672,32 660,32" fill="#3D566B"/>
+    </g>
+  </g>
+</svg>

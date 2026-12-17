@@ -1,0 +1,12 @@
+SC MineLink
+Copyright 2026 PartialLaugh
+https://github.com/NoPaycheque/SC-MineLink
+
+SC MineLink is the mining part of SC DataLink (https://github.com/NoPaycheque/SC-DataLink), as an app of its own.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+If you redistribute this software or a work based on it, the Apache License requires you to include
+this NOTICE file (section 4(d)). Please also credit SC MineLink and SC DataLink with a link to the repositories
+above wherever you credit the projects your work is based on.
+
+Third-party components bundled in the SC MineLink executable are listed in THIRD-PARTY-NOTICES.md.

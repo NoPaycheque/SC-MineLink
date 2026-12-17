@@ -1,0 +1,66 @@
+# Linux: run the tests on every push, and build the AppImage for every release (attached to that release).
+# The Windows exe is still built and signed on the publisher's PC (tools/release.py); nothing here needs a key.
+name: Linux
+
+on:
+  push:
+    branches: [main, linux]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only used to attach the AppImage to the release
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -r requirements.txt
+      - name: Tests
+        run: python -m unittest discover -s tests -t . -v
+
+  appimage:
+    needs: test
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04   # the oldest supported Ubuntu: the AppImage then runs on older distros too
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"   # no FUSE on the build machine
+        run: bash packaging/linux/build_appimage.sh
+      - name: Start it (virtual screen) and check the dashboard answers
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          sudo apt-get install -y -qq xvfb > /dev/null
+          xvfb-run -a dist/SCMineLink-x86_64.AppImage --no-browser > smoke.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fs http://127.0.0.1:3980/api/health > health.json; then break; fi
+            sleep 1
+          done
+          cat health.json || { echo "dashboard never answered"; cat smoke.log; exit 1; }
+          python -c "import json; h = json.load(open('health.json')); assert h['ok'], h; print('started OK:', h['log_status'])"
+          curl -fs http://127.0.0.1:3980/ | grep -q "SC MineLink" || { echo "dashboard page missing"; exit 1; }
+          pkill -f SCMineLink || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCMineLink-x86_64.AppImage
+          path: dist/SCMineLink-x86_64.AppImage
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/SCMineLink-x86_64.AppImage --clobber

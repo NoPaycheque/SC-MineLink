@@ -1,0 +1,50 @@
+# ---- SECRETS - never commit -------------------------------------------------------------------------------
+keys/
+*.pem
+*.key
+.env
+.env.*
+
+# ---- Python / build output -----------------------------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+release_out/
+*.download
+
+# ---- AI assistants and editors: local working notes, never published -------------------------------------------
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.codex/
+.continue/
+.github/copilot-instructions.md
+.vscode/
+.idea/
+*.code-workspace
+
+# ---- Other projects and private notes (the relay server lives in its own repo) ------------------------------------
+relay/
+SHARING.md
+datalink_relay.py
+cloudflare-worker/
+
+# ---- Personal / OS clutter -------------------------------------------------------------------------------------------
+Screenshot *.png
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+.venv-linux/
+build_out.txt

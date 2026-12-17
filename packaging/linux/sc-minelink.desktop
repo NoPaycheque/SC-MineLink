@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SC MineLink
+Comment=Star Citizen mining companion: what a ping is, rock scans, cargo, group mining tally
+Exec=SCMineLink
+Icon=sc-minelink
+Categories=Game;Utility;
+Terminal=false

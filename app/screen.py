@@ -1,0 +1,169 @@
+"""Screen capture + Windows OCR, shared by the mining reader (mining.py) and the wallet reader (wallet.py).
+
+* capture: `mss` grabs one monitor as raw BGRA (no Pillow needed)
+* OCR:     Windows' built-in engine (Windows.Media.Ocr via the `winrt` packages)
+Both are optional: if they are missing the readers report themselves as unavailable.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+
+import time
+
+from .osinfo import IS_WINDOWS
+
+log = logging.getLogger("scminelink.screen")
+
+try:
+    import mss
+except ImportError:  # pragma: no cover
+    mss = None
+
+try:
+    from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.media.ocr import OcrEngine
+    from winrt.windows.storage.streams import DataWriter
+except ImportError:  # pragma: no cover
+    OcrEngine = None
+
+try:
+    import psutil
+except ImportError:  # pragma: no cover
+    psutil = None
+
+import ctypes
+try:
+    import ctypes.wintypes as wt
+except (ImportError, ValueError):  # not Windows
+    wt = None
+
+GAME_EXE = "starcitizen.exe"   # also the process name under Wine / Proton on Linux
+
+
+def _make_dpi_aware():
+    """Window coordinates must be real pixels, not scaled ones (125%/150% Windows scaling)."""
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # per-monitor v2
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except (AttributeError, OSError):
+            pass
+
+
+_make_dpi_aware()
+
+
+_pid_cache: tuple[float, set] = (0.0, set())
+
+
+def game_pids() -> set[int]:
+    """PIDs of StarCitizen.exe, cached for 2 s (the overlay asks several times a second)."""
+    global _pid_cache
+    if psutil is None:
+        return set()
+    if time.time() - _pid_cache[0] > 2.0:
+        _pid_cache = (time.time(), {p.pid for p in psutil.process_iter(["name"])
+                                    if (p.info.get("name") or "").lower() == GAME_EXE})
+    return _pid_cache[1]
+
+
+def game_is_foreground() -> bool:
+    if not IS_WINDOWS:
+        return False   # (Linux: screen reading isn't supported yet - see docs/linux.md)
+    hwnd = ctypes.windll.user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    pid = wt.DWORD()
+    ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value in game_pids()
+
+
+def find_game_window() -> dict | None:
+    """Screen rectangle of the visible Star Citizen window, on whatever monitor it is.
+    Returns {'left','top','width','height'} or None (game not running / minimized)."""
+    pids = game_pids()
+    if not pids or not IS_WINDOWS:
+        return None
+    user32, best = ctypes.windll.user32, []
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def cb(hwnd, _):
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
+            r = wt.RECT()
+            # DWM bounds exclude the invisible resize border; fall back to the plain window rect.
+            if ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:
+                user32.GetWindowRect(hwnd, ctypes.byref(r))
+            w, h = r.right - r.left, r.bottom - r.top
+            if w >= 320 and h >= 240:
+                best.append({"left": r.left, "top": r.top, "width": w, "height": h})
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(cb), 0)
+    return max(best, key=lambda b: b["width"] * b["height"]) if best else None
+
+
+
+
+def available() -> tuple[bool, str]:
+    if not IS_WINDOWS:
+        return False, "screen reading isn't available on Linux yet"
+    if mss is None:
+        return False, "screen capture library (mss) missing"
+    if OcrEngine is None:
+        return False, "Windows OCR (winrt) missing"
+    return True, "ready"
+
+
+def _downscale_half(raw: bytes, w: int, h: int) -> tuple[bytes, int, int]:
+    """Halve a BGRA image (nearest neighbour) with pure slicing - fast enough for a 4K frame."""
+    nw, nh = w // 2, h // 2
+    out = bytearray(nw * nh * 4)
+    stride = w * 4
+    for y in range(nh):
+        row = raw[(2 * y) * stride:(2 * y) * stride + nw * 8]
+        o = y * nw * 4
+        seg = memoryview(out)[o:o + nw * 4]
+        seg[0::4] = row[0::8]
+        seg[1::4] = row[1::8]
+        seg[2::4] = row[2::8]
+        seg[3::4] = row[3::8]
+    return bytes(out), nw, nh
+
+
+class OcrReader:
+    def __init__(self):
+        self.engine = OcrEngine.try_create_from_user_profile_languages() if OcrEngine else None
+        self.max_dim = OcrEngine.max_image_dimension if OcrEngine else 0
+
+    def read_bgra(self, raw: bytes, w: int, h: int) -> str:
+        return "\n".join(t for t, *_ in self.lines_bgra(raw, w, h))
+
+    def lines_bgra(self, raw: bytes, w: int, h: int) -> list[tuple[str, int, int, int, int]]:
+        """OCR lines with their boxes in the given image's pixels: [(text, x, y, width, height)]."""
+        if not self.engine:
+            return []
+        scale = 1
+        while max(w, h) > self.max_dim:
+            raw, w, h = _downscale_half(raw, w, h)
+            scale *= 2
+        writer = DataWriter()
+        writer.write_bytes(raw)
+        bmp = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.BGRA8, w, h)
+
+        async def go():
+            return await self.engine.recognize_async(bmp)
+
+        out = []
+        for line in asyncio.run(go()).lines:
+            rects = [wd.bounding_rect for wd in line.words]
+            if not rects:
+                continue
+            x0, y0 = min(r.x for r in rects), min(r.y for r in rects)
+            x1, y1 = max(r.x + r.width for r in rects), max(r.y + r.height for r in rects)
+            out.append((line.text, int(x0 * scale), int(y0 * scale), int((x1 - x0) * scale), int((y1 - y0) * scale)))
+        return out

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC MineLink</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/icon-64.png">
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<meta name="theme-color" content="#0A0F14">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img class="logo" src="/static/icon-64.png" alt="" width="28" height="28">
+    <span class="brand-sc">SC</span><span class="brand-dl">MINELINK</span> <span id="ver" class="muted"></span></div>
+  <div class="status" id="statusbar">
+    <span class="pill" id="st-conn">connecting</span>
+    <span class="pill" id="st-game">game: ?</span>
+    <span class="pill" id="st-loc">mining at: -</span>
+    <span class="pill" id="st-ship">ship: -</span>
+    <span class="pill" id="st-bal">balance: -</span>
+  </div>
+  <div class="actions">
+    <select id="version-select" title="Game version"></select>
+    <button id="theme-btn" class="ghost" title="Toggle theme">&#9680;</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="mining" class="active">Mining</button>
+  <button data-tab="wallet">Wallet</button>
+  <button data-tab="group">Group <span class="badge" id="group-badge"></span></button>
+  <button data-tab="settings">Settings</button>
+</nav>
+
+<main>
+  <!-- MINING -->
+  <section id="tab-mining" class="tab active">
+    <div class="sight-bar">
+      <div class="subtabs" data-subtabs="mining">
+        <button class="chip on" data-sub="live">Live</button>
+        <button class="chip" data-sub="tally">Group tally</button>
+        <button class="chip" data-sub="here">This location</button>
+        <button class="chip" data-sub="finder">Ore finder</button>
+      </div>
+      <label class="small">Mining at <select id="mine-place" title="Picked automatically from your last quantum jump; pick one yourself if that's wrong"></select></label>
+      <span class="muted small" id="mine-status"></span>
+      <span class="help" title="A ping (radar) and the number over a cluster is base signature × number of rocks. SC MineLink reads it off your screen and works out what it can be here, using the game's spawn odds for this location (Star Citizen Wiki game data). Scan a rock and its results are kept. Screen reading is Windows only (Settings: read mining pings).">?</span>
+    </div>
+
+    <div class="sub" data-sub-of="mining" data-sub-name="live">
+      <div class="halves">
+        <div class="half-main">
+          <div class="card"><div class="card-head"><h2>Last ping</h2>
+              <input id="mine-decode" placeholder="or type a signature, e.g. 8000" size="26"></div>
+            <div id="mine-sig"></div><table class="tbl" id="mine-decoded"></table></div>
+          <div class="card"><div class="card-head"><h2>Last rock scanned</h2></div><div id="mine-rock"></div>
+            <table class="tbl" id="mine-comp"></table></div>
+        </div>
+        <aside class="half-side">
+          <div class="card"><div class="card-head"><h2>Cargo hold</h2></div><div id="mine-cargo-head"></div><table class="tbl" id="mine-cargo"></table></div>
+          <div class="card"><div class="card-head"><h2>Rocks seen near you</h2>
+              <span class="help" title="The game log names some rocks as they load in around you - not every rock, and not where. 'Where' is where you were at the time.">?</span></div>
+            <table class="tbl" id="rocks-seen"></table></div>
+          <div class="card"><div class="card-head"><h2>Recent</h2></div><ul class="feed" id="feed"></ul></div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="sub" data-sub-of="mining" data-sub-name="tally" hidden>
+      <div class="card"><div class="card-head"><h2>Group mining tally</h2>
+          <span class="muted small" id="mine-grp-since"></span>
+          <button id="mine-grp-reset" title="Count from now on (everyone keeps their own start time)">Start a new tally</button>
+          <button id="mine-grp-12h" title="Count the last 12 hours">Last 12 h</button>
+          <a id="mine-grp-csv" href="/api/mining_csv" download="mining-tally.csv"><button>Download CSV</button></a>
+          <button id="mine-grp-copy">Copy summary</button></div>
+        <div class="row mine-q-row">
+          <label title="A mined rock goes in the rock log when one of its ores has at least this quality (0-1000)">Quality rock from
+            <input type="range" id="mine-q-slider" min="0" max="1000" step="10" style="width:200px">
+            <input type="number" id="mine-q" min="0" max="1000" step="10" style="width:70px"></label>
+          <span class="muted small">(your own cutoff: it changes what your tally and log count, from everyone's records)</span>
+        </div>
+        <div class="note small" id="mine-grp-note"></div>
+        <table class="tbl" id="mine-grp"></table>
+        <div class="small" id="mine-grp-ores"></div>
+        <h3 class="small muted">Quality rocks mined</h3><table class="tbl" id="mine-grp-log"></table></div>
+    </div>
+
+    <div class="sub" data-sub-of="mining" data-sub-name="here" hidden>
+      <div class="halves">
+        <div class="card half-main"><div class="card-head"><h2>What spawns here</h2><span class="muted small" id="mine-chart-note"></span>
+            <span class="help" title="Signature for 1-8 rocks of each kind. Bold = a cluster size that actually spawns.">?</span></div>
+          <table class="tbl" id="mine-chart"></table></div>
+        <aside class="half-side">
+          <div class="card"><div class="card-head"><h2>Rocks you scanned here</h2></div><table class="tbl" id="mine-tally"></table></div>
+          <div class="card"><div class="card-head"><h2>Recent scans</h2></div><table class="tbl" id="mine-scans"></table></div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="sub" data-sub-of="mining" data-sub-name="finder" hidden>
+      <div class="card"><div class="card-head"><h2>Ore finder</h2>
+          <select id="ore-pick"><option value="">Pick an ore...</option></select>
+          <select id="ore-kind"><option value="">Ship, ROC and hand mining</option><option>Ship Mining</option>
+            <option value="Vehicle Mining">ROC (vehicle) mining</option><option value="FPS Mining">Hand (FPS) mining</option></select>
+          <span class="muted small" id="ore-find-note"></span>
+          <span class="help" title="Mostly = share of that kind's rocks there that are mainly this ore. Some = rocks with any of it. Click a place to make it your mining location.">?</span></div>
+        <table class="tbl" id="ore-find"></table></div>
+    </div>
+  </section>
+
+  <!-- WALLET -->
+  <section id="tab-wallet" class="tab">
+    <div class="tiles" id="wallet-tiles"></div>
+    <div class="note small">Star Citizen's log has no balance, so SC MineLink reads it off the bottom bar of your mobiGlas
+      whenever it's open (Windows OCR, nothing leaves your PC). Open your mobiGlas before and after selling ore and the
+      change shows up here. It also notes claim fees and landing prices it sees on screen.</div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h2>Balance readings</h2><span class="muted small" id="wallet-status"></span></div>
+        <table class="tbl" id="wallet-recent"></table></div>
+      <div class="card"><div class="card-head"><h2>Prices seen on screen</h2></div>
+        <table class="tbl" id="wallet-screens"></table></div>
+    </div>
+  </section>
+
+  <!-- GROUP -->
+  <section id="tab-group" class="tab">
+    <div class="note">Your group shares mining hauls - how much each of you mined from each rock, and the quality rocks -
+      so everyone sees the same tally. Messages are encrypted with the group code, so only people with the code can read
+      them, and they go through several public <a href="https://nostr.com" target="_blank" rel="noopener">Nostr</a> relays
+      (or your own relay, below). <b>Group codes work in SC DataLink too:</b> crew members using either app end up in one
+      tally. Anyone with the code can read and post, so share it only with people you trust.</div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h2>Your group</h2><span class="muted small" id="grp-state"></span></div>
+        <div id="grp-have" class="form">
+          <div class="grp-field"><span class="grp-label">Group code</span>
+            <code id="grp-code" class="grp-code">DL-••••-••••-••••-••••-••••</code>
+            <button id="grp-show">Show</button><button id="grp-copy-code">Copy</button></div>
+          <div class="grp-field"><span class="grp-label">Relay address</span>
+            <code id="grp-relay" class="grp-code"></code><button id="grp-copy-relay">Copy</button></div>
+          <div class="small"><b>To add someone:</b> send them the group code<span id="grp-and-relay"> and the relay address</span>
+            (or click <b>Copy invite</b> and paste the whole message into Discord). They enter it under
+            <b>Join a group</b> in SC MineLink or SC DataLink.</div>
+          <div class="row"><button id="grp-copy" class="primary">Copy invite</button></div>
+          <div id="grp-stopped" class="row" style="display:none"><button id="grp-retry" class="primary">Retry</button>
+            <span class="small" id="grp-stopped-why" style="color:var(--bad)"></span></div>
+          <label class="toggle"><input type="checkbox" id="grp-share"> share my mining with my group</label>
+          <div class="row"><button id="grp-new">Start a new group</button><button id="grp-leave">Leave group</button>
+            <a class="small" href="https://github.com/NoPaycheque/SC-DataLink-RelayServer" target="_blank" rel="noopener"
+               title="Run your group's relay on your own hardware (Raspberry Pi, PC, Docker) or Cloudflare">Host your own relay ↗</a></div>
+          <div class="muted small">Starting a new group makes a new code: anyone who should stay with you needs the new one.</div>
+        </div>
+        <div id="grp-none" class="form">
+          <div>You're not in a group yet.</div>
+          <div class="row"><button id="grp-create" class="primary">Create a group</button>
+            <span class="muted small">makes a code to share with your crew (uses the public relays)</span></div>
+        </div>
+        <h3 style="margin-top:16px">Join a group</h3>
+        <div class="form">
+          <label class="grp-field"><span class="grp-label">Group code</span>
+            <input id="grp-join-code" placeholder="DL-XXXX-XXXX-XXXX-XXXX-XXXX" style="width:300px" autocomplete="off"></label>
+          <label class="grp-field"><span class="grp-label">Relay address</span>
+            <input id="grp-join-relay" placeholder="leave empty - only for a self-hosted relay" style="width:300px" autocomplete="off"></label>
+          <div class="row"><button id="grp-join" class="primary">Join</button></div>
+          <div class="muted small">Leave <b>Relay address</b> empty unless your group runs its own
+            <a href="https://github.com/NoPaycheque/SC-DataLink-RelayServer" target="_blank" rel="noopener">relay server</a>
+            - then its host gives you an address like <code>ws://203.0.113.7:8787</code>. Pasting a whole invite message into
+            Group code works too (from SC MineLink or SC DataLink); the address is filled in for you.</div>
+        </div>
+        <div class="muted small" id="grp-msg"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Members</h2><span class="muted small">online = heard from in the last 15 min</span></div>
+        <div id="grp-members"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Connection</h2><span class="muted small" id="grp-mode"></span></div>
+      <table class="tbl" id="grp-relays"></table>
+      <details style="margin-top:10px"><summary class="small">Advanced: relays</summary>
+        <div class="form" style="margin-top:8px">
+          <label>Public Nostr relays, one per line (empty = built-in list). Everyone in the group should share at least one.
+            <textarea id="grp-nostr" rows="5" style="width:100%;font-family:Consolas,monospace"></textarea></label>
+          <label>Your group's own relay instead (optional - normally set by joining with an invite from a relay server)
+            <input type="text" id="grp-own-relay" placeholder="https://your-relay.example.com" style="width:320px"></label>
+          <div class="row"><button id="grp-relays-save">Save relays</button><span class="muted small" id="grp-relays-msg"></span></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="tab">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h2>Settings</h2></div>
+        <div class="form">
+          <label class="toggle"><input type="checkbox" id="set-gamelog"> read Game.log (who you are, where you quantum-jumped, which ship)</label>
+          <div class="muted small">Off = screen reading only: SC MineLink never opens Game.log. Pick where you mine on the Mining tab; your handle (for the group) is read off your mobiGlas, or type it below.</div>
+          <label id="set-handle-row">Your handle (for the group, when Game.log isn't read)
+            <input type="text" id="set-handle" maxlength="60" style="width:200px" placeholder="read from your mobiGlas"></label>
+          <label class="toggle"><input type="checkbox" id="set-mining"> read mining pings, rock scans and cargo off the screen (only while you're in a mining ship)</label>
+          <label class="toggle"><input type="checkbox" id="set-wallet"> read my aUEC balance off the mobiGlas, and claim fees and landing prices off the screen</label>
+          <label class="toggle"><input type="checkbox" id="set-sound"> sound when a group member mines a quality rock</label>
+          <label>Open the dashboard in <select id="set-browser"><option value="">Windows' default browser</option></select>
+            <button id="set-browser-try" type="button">Open a tab now</button></label>
+          <label title="So a copy left running after you quit the game doesn't keep showing you as online to your group">Close SC MineLink after this many minutes without Star Citizen (0 = never)
+            <input type="number" id="set-autoclose" min="0" max="1440" style="width:80px"></label>
+          <label>Dashboard port (restart the app to apply) <input type="number" id="set-port" min="1024" max="65535"></label>
+          <div class="row"><button id="update-check">Check for updates</button><span class="muted small" id="update-status"></span></div>
+          <div class="row"><button id="open-data">Open data folder</button></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h2>Detected installs</h2></div><table class="tbl" id="installs"></table></div>
+    </div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

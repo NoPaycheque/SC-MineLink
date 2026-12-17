@@ -1,0 +1,11 @@
+psutil>=5.9
+cryptography>=42
+websocket-client>=1.7
+mss>=10.0
+winrt-runtime ; sys_platform == "win32"
+winrt-Windows.Foundation ; sys_platform == "win32"
+winrt-Windows.Foundation.Collections ; sys_platform == "win32"
+winrt-Windows.Globalization ; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging ; sys_platform == "win32"
+winrt-Windows.Media.Ocr ; sys_platform == "win32"
+winrt-Windows.Storage.Streams ; sys_platform == "win32"
