@@ -19,8 +19,9 @@ Short rules, each learned from a real bug or incident (most of them in SC DataLi
 - **A reading must repeat once before it counts** (`_confirmed`), and a balance only counts when two reads agree.
 - **DPI.** Screen capture must be DPI-aware (`screen._make_dpi_aware`), or window rectangles are scaled wrongly at
   125% or 150%.
-- **OCR costs CPU.** ~0.25 s of one core per read at 4K, so the mining reader only runs in a mining ship with the
-  game in front, and slows down after a minute with nothing seen.
+- **OCR costs CPU.** ~0.25 s of one core per read at 4K, so the mining reader only runs with the game in front, and
+  slows down after a minute with nothing seen. It runs in every ship (scouts ping and scan for the miners), but cargo
+  growth only counts as a mined haul in a mining ship (`MINING_SHIP_RE`): a hauler loading cargo isn't mining.
 
 ## Threads
 - **Tk only on the main thread.** Other threads leave requests the control window polls in `refresh()`

@@ -803,10 +803,10 @@ class MiningReader(ScreenReader):
             if not self.enabled() or not game_is_foreground():
                 self.status, wait = "idle", self.FAST
                 continue
-            if not self.mining_ship():
-                # Reading a 4K screen costs ~0.25 s of a CPU core and a screen grab: only in a mining ship.
-                self.status, wait = "waiting for a mining ship", self.SLOW
-                continue
+            # Every ship is read, not only mining ships: scouts ping and scan rocks for the miners. (Reading a 4K
+            # screen costs ~0.25 s of a CPU core: with nothing mining-related on screen for a minute the reads slow
+            # to every 4 s.) Only the haul tally still needs a mining ship (mining_ship).
+            miner = self.mining_ship()
             win = find_game_window()
             if not win:
                 continue
@@ -851,8 +851,7 @@ class MiningReader(ScreenReader):
                     seen = True
                     settled = {k: v for k, v in (self.cargo or {}).items() if k != "ts"}
                     if self.confirmed("cargo", json.dumps(cargo)) and cargo != settled:
-                        self.cargo = {**cargo, "ts": now_iso()}
-                        self.haul.cargo(cargo)
+                        self._cargo_read(cargo, miner)
                         changed = True
                 if (done := self.haul.due()):
                     self._emit(done)
@@ -861,7 +860,8 @@ class MiningReader(ScreenReader):
                     last_seen = time.time()
                 idle = time.time() - last_seen > self.IDLE_AFTER
                 wait = self.SLOW if idle else self.FAST
-                self.status = "watching" if idle else "reading your mining HUD"
+                self.status = ("watching" if idle else "reading your mining HUD") + \
+                    ("" if miner else " (not a mining ship: pings and scans only)")
                 if changed:
                     self.on_change()
             except Exception:
@@ -869,9 +869,20 @@ class MiningReader(ScreenReader):
                 self.drop_screen()
 
     def mining_ship(self) -> bool:
-        """In a mining ship (Prospector, MOLE, ROC, Golem, Arrastra, Orion), or the log hasn't said which ship yet."""
+        """In a mining ship (Prospector, MOLE, ROC, Golem, Arrastra, Orion), or the log hasn't said which ship yet.
+        Screen reading runs in every ship; only cargo growth counts as a mined haul, and only in one of these."""
         cls = self.ship()
         return cls is None or bool(MINING_SHIP_RE.search(cls))
+
+    def _cargo_read(self, cargo: dict, miner: bool):
+        """A new, confirmed cargo reading: always shown; it only feeds the haul tally in a mining ship. Cargo loaded
+        into a scout or hauler isn't mined ore, and its baseline is forgotten too, so the next mining-ship reading
+        starts fresh instead of counting the difference as a haul."""
+        self.cargo = {**cargo, "ts": now_iso()}
+        if miner:
+            self.haul.cargo(cargo)
+        else:
+            self.haul.prev = None
 
     def _emit(self, rec: dict) -> dict:
         """One group mining record of yours: kept in the group log and handed to the group."""

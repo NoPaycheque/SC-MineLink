@@ -83,8 +83,10 @@ group's records.
 - `chart(slug)`: the per-location chart the tab shows.
 - **OCR** (`MiningReader`, a thread):
   - It reads the middle 70% x 82% of the game window (`REGION`) every 1.5 s, or every 4 s after a minute with nothing
-    seen, and only while the game is in front **and you're in a mining ship** (`state.ShipTracker`) (`MINING_SHIP_RE`: Prospector, MOLE, ROC, Golem,
-    Arrastra, Orion; or no ship known yet). Each read costs ~0.25 s of one CPU core at 4K, so it stays off otherwise. One pass takes ~0.1-0.2 s at 4K.
+    seen, and only while the game is in front. It reads in **any ship**: scouts ping and scan rocks for the miners.
+    Cargo growth only counts as a mined haul in a mining ship (`state.ShipTracker`, `MINING_SHIP_RE`: Prospector, MOLE,
+    ROC, Golem, Arrastra, Orion; or no ship known yet). In any other ship the haul baseline is dropped, so cargo loaded
+    there is never shared as mined ore. Each read costs ~0.25 s of one CPU core at 4K. One pass takes ~0.1-0.2 s at 4K.
   - `parse_signature`: grouped numbers like "8,000" that some deposit can make, nearest the middle.
   - `parse_results` is anchored on the word RESULTS. Lines are grouped into screen rows (`rows_of`). It tolerates
     misreads: NASS/HASS for MASS, and ø/e/O for the HUD's slashed zero (`fix_digits`).

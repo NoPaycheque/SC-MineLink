@@ -260,6 +260,25 @@ class HaulTests(unittest.TestCase):
     def cargo(self, used, **ores):
         return {"used": used, "capacity": 32.0, "items": [{"ore": k.replace("_", " "), "q": None, "scu": v} for k, v in ores.items()]}
 
+    def test_cargo_outside_a_mining_ship_is_never_a_haul(self):
+        # screen reading runs in any ship (scouts ping and scan for the crew), but cargo loaded into a scout or
+        # hauler must not be shared as mined ore - not even as a difference once you're back in a mining ship
+        ship = ["MISC_Prospector"]
+        r = M.MiningReader(threading.Event(), lambda: True, M.MiningData(Path(tempfile.mkdtemp()) / "x.json"),
+                           M.MiningLedger(Path(tempfile.mkdtemp()) / "m.json"), lambda: None, lambda: None,
+                           ship=lambda: ship[0])
+        self.assertTrue(r.mining_ship())
+        ship[0] = "ANVL_Terrapin"
+        self.assertFalse(r.mining_ship())
+        r._cargo_read(self.cargo(0.0), miner=False)
+        r._cargo_read(self.cargo(20.0, Titanium_Ore=20.0), miner=False)   # loaded in the scout: shown, not counted
+        self.assertEqual(r.cargo["used"], 20.0)
+        self.assertIsNone(r.haul.open)
+        r._cargo_read(self.cargo(25.0, Titanium_Ore=25.0), miner=True)    # first mining-ship read: a new baseline
+        self.assertIsNone(r.haul.open)
+        r._cargo_read(self.cargo(27.0, Titanium_Ore=27.0), miner=True)    # what's mined from here on counts
+        self.assertAlmostEqual(r.haul.open["scu"], 2.0)
+
     def test_haul_from_cargo_growth(self):
         h = M.HaulTracker()
         self.assertIsNone(h.rock({"id": "r1", "rock": "Titanium (Ore)", "place": "cru-l1", "place_name": "CRU L1",

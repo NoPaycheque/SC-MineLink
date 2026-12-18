@@ -42,7 +42,7 @@ the main thread. Closing the window stops everything (`Companion.stop()`, then `
 | `StatePusher` | `Companion._push_loop` | Every 0.5 s: a snapshot to open dashboards if something changed; hourly update check; auto-close |
 | HTTP server | `DashboardServer` (server.py) | Static files, JSON API, the SSE stream |
 | `ProcessMonitor` | procmon.py | Is `StarCitizen.exe` running (also follows LIVE/PTU) |
-| `MiningReader` | mining.py | OCRs the middle of the game window every 1.5 s (4 s when idle), only in a mining ship with the game in front |
+| `MiningReader` | mining.py | OCRs the middle of the game window every 1.5 s (4 s when idle), in any ship with the game in front (hauls count only in a mining ship) |
 | `WalletReader` | wallet.py | OCRs the mobiGlas bottom bar every 1.5 s while the game is in front |
 | `PartyLoop` / `GroupNet` / `Nostr <url>` | core.py / party.py / nostr.py | The group link |
 

@@ -22,7 +22,7 @@ def _now_iso() -> str:
 class ShipTracker:
     """The ship you're in, from the live log. The game doesn't log sitting down - only quantum jumps (which name
     the ship) and leaving the pilot seat - so with nothing newer this is the last ship you piloted
-    ('confirmed': False). The mining reader only reads the screen in a mining ship (mining.MINING_SHIP_RE)."""
+    ('confirmed': False). The mining reader only counts hauls in a mining ship (mining.MINING_SHIP_RE)."""
 
     def __init__(self):
         self.vehicles: dict[str, str] = {}     # vehicle id -> class

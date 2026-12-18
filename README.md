@@ -21,8 +21,8 @@ It runs next to the game: a small control window plus a dashboard in your browse
   your own cutoff) go in the group's rock log. Download it as CSV or copy a summary for Discord.
 - **Wallet:** your aUEC balance, read off your mobiGlas, and how much it changed this session (e.g. after selling ore).
 
-Screen reading uses Windows' own OCR. It only looks while Star Citizen is in front and you're in a mining ship
-(Prospector, MOLE, ROC, Golem, Arrastra, Orion), and nothing leaves your PC except your group's encrypted mining
+Screen reading uses Windows' own OCR. It only looks while Star Citizen is in front (in any ship, so scouts can ping and
+scan rocks for their miners), and nothing leaves your PC except your group's encrypted mining
 records.
 
 ## Groups work with SC DataLink

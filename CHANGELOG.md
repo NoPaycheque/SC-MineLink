@@ -3,6 +3,16 @@
 All notable changes to SC MineLink. Each entry says what changed and why. `tools/release.py publish` uses the
 section for the version being released as the GitHub release notes.
 
+## [0.2.1] - 2026-12-17
+### Changed
+- **Screen reading works in any ship, not only mining ships.** Scouts can now ping and scan rocks, and the signature
+  and the rock's RESULTS show up on their Mining tab, decoded for where they are.
+  - **Why:** crews often fly a scout that finds the rocks for the miners, and its pings were never read.
+  - Cargo growth still only counts as mined ore (the group tally) in a mining ship: Prospector, MOLE, ROC, Golem,
+    Arrastra or Orion. Cargo loaded into a hauler or scout is shown but never shared as a haul.
+  - In other ships the Control window and Mining tab say "pings and scans only". After a minute with nothing
+    mining-related on screen, reads slow to every 4 s, as before.
+
 ## [0.2.0] - 2026-12-17
 The first public release of SC MineLink. It's 0.1.0 plus the fixes from a code review before going public.
 

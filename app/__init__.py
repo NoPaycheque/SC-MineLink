@@ -5,4 +5,4 @@
 APP_NAME = "SC MineLink"
 APP_SLUG = "SCMineLink"   # data folder (%LOCALAPPDATA%\SCMineLink), exe name, update id
 OLD_SLUGS: list[str] = []  # never take over SC DataLink's folder: both apps can be installed side by side
-__version__ = "0.2.0"
+__version__ = "0.2.1"
