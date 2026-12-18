@@ -381,8 +381,8 @@ def rows_of(lines: list[Line], tol: float = 0.6) -> list[tuple[int, str, list[Li
 
 
 def parse_signature(lines: list[Line], w: int, h: int, known=None) -> int | None:
-    """The radar signature over a pinged cluster (e.g. '8,000'). Only numbers some deposit can make (known(n)),
-    the one nearest the middle of the screen if there are several."""
+    """The radar signature over a pinged cluster (e.g. '3,855'). Only numbers some deposit can make (known(n)),
+    the one nearest a point 40% down the screen's middle if there are several (where pings show)."""
     best = None
     for text, x, y, lw, lh in lines:
         for m in SIG_RE.finditer(fix_digits(text)):
@@ -893,7 +893,8 @@ class MiningReader(threading.Thread):
                     cargo = merge_cargo(cargo, self._reread_cargo(ocr, raw, w, h, lines, ores))
                 if cargo:
                     seen = True
-                    if self._confirmed("cargo", json.dumps(cargo)) and                             cargo != {k: v for k, v in (self.cargo or {}).items() if k != "ts"}:
+                    settled = {k: v for k, v in (self.cargo or {}).items() if k != "ts"}
+                    if self._confirmed("cargo", json.dumps(cargo)) and cargo != settled:
                         self.cargo = {**cargo, "ts": now_iso()}
                         self.haul.cargo(cargo)
                         changed = True

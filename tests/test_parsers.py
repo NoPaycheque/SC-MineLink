@@ -504,6 +504,14 @@ class WalletTests(unittest.TestCase):
         self.assertIsNone(parse_balance("SOMEPLAYER\nv.2.4.95"))
         self.assertIsNone(parse_balance("— 1 A1 IGU"))
 
+    def test_parse_balance_space_grouped(self):
+        # N3: some OCR reads group amounts with spaces (ordinary or non-breaking)
+        from app.wallet import parse_balance
+        self.assertEqual(parse_balance("Ä 1 234,567"), 1234567)
+        self.assertEqual(parse_balance("Ä 1\u00a0234\u00a0567"), 1234567)
+        self.assertEqual(parse_balance("Ä 1 234"), 1234)
+        self.assertIsNone(parse_balance("Ä 1 23"))     # two digits is not a group: still fails safe
+
     def test_parse_fee_and_price(self):
         from app.wallet import parse_fee, parse_price
         self.assertEqual(parse_fee("REPLACEMENT FEE: n\n4.8K"), 4800)

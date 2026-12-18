@@ -60,11 +60,12 @@ _pid_cache: tuple[float, set] = (0.0, set())
 
 
 def game_pids() -> set[int]:
-    """PIDs of StarCitizen.exe, cached for 2 s (the overlay asks several times a second)."""
+    """PIDs of StarCitizen.exe, cached for 0.5 s (the overlay asks several times a second). The cache is
+    short on purpose: a quick alt-tab away-and-back used to be missed for up to 2 s (review finding R4)."""
     global _pid_cache
     if psutil is None:
         return set()
-    if time.time() - _pid_cache[0] > 2.0:
+    if time.time() - _pid_cache[0] > 0.5:
         _pid_cache = (time.time(), {p.pid for p in psutil.process_iter(["name"])
                                     if (p.info.get("name") or "").lower() == GAME_EXE})
     return _pid_cache[1]
@@ -104,6 +105,8 @@ def find_game_window() -> dict | None:
         return True
 
     user32.EnumWindows(WNDENUMPROC(cb), 0)
+    # The largest game window wins. A bigger *non-game* window overlapping it would win too - an accepted
+    # trade-off for a game companion; the readers only run while the game is the foreground window (R5).
     return max(best, key=lambda b: b["width"] * b["height"]) if best else None
 
 

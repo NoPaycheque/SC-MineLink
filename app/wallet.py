@@ -128,12 +128,21 @@ def read_variants(ocr, raw: bytes, w: int, h: int, light_text: bool, parse, vari
 
 # ------------------------------------------------------------------ text parsers
 GROUPED = re.compile(r"(?<![\d.,])(\d{1,3}(?:[,.]\d{3})+)(?![\d]|[.,]\d)")
+# Some OCR reads group with spaces instead: "1 234,567" (an ordinary space or a non-breaking one). Only a
+# full 3-digit group counts, and a trailing decimal part is kept so it isn't dropped (review finding N3).
+SPACED = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?)(?![\d.,])")
 LONE = re.compile(r"^\W{0,3}\s*\w?\s*(\d{1,3})\s*$")
 
 
 def parse_balance(text: str) -> int | None:
-    """'Ä 1,234,567' -> 1234567 (the OCR reads the aUEC sign as Ä, ¤, n, a, ...). Commas may be read as dots.
-    A balance under 1,000 has no comma; it's only accepted when the line holds nothing else."""
+    """'Ä 1,234,567' -> 1234567 (the OCR reads the aUEC sign as Ä, ¤, n, a, ...). Commas may be read as dots,
+    or groups may be separated by spaces. A balance under 1,000 has no separator; it's only accepted when
+    the line holds nothing else."""
+    # SPACED first: on "1 234,567" the GROUPED pattern would match only the "234,567" tail and lose the 1
+    for line in (text or "").splitlines():
+        m = SPACED.search(line)
+        if m:
+            return int(re.sub(r"[ \u00A0,.]", "", m.group(1)))
     for line in (text or "").splitlines():
         m = GROUPED.search(line)
         if m:
@@ -184,7 +193,7 @@ def find_bar(lines: list[Line]) -> dict | None:
         return None
     first = min(ln[1] for ln in labels)
     left = [ln for ln in lines if ln[1] + ln[3] <= first + 5 and _up(ln[0]) not in NAV]
-    bal = next((ln for ln in left if GROUPED.search(ln[0])), None)
+    bal = next((ln for ln in left if GROUPED.search(ln[0]) or SPACED.search(ln[0])), None)
     names = [ln for ln in left if ln is not bal and sum(c.isalpha() for c in ln[0]) >= 3]
     handle = max(names, key=lambda ln: sum(c.isalpha() for c in ln[0])) if names else None
     return {"balance_text": bal[0] if bal else None, "handle": handle}
