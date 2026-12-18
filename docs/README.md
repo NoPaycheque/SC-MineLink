@@ -65,7 +65,8 @@ StatePusher: dirty and a tab open -> Broadcaster.send("state", MineState.snapsho
 | `app/places.py` | Readable names for quantum destinations the mining data doesn't know |
 | `app/mining.py` | `MiningData` (spawn data, `decode`, `chart`, `find_ore`), OCR parsers, `HaulTracker`, `MiningReader`, `MiningLedger`, `clean_record` |
 | `app/wallet.py` | Balance / claim fee / landing price OCR, `WalletReader`, `WalletLedger` |
-| `app/screen.py` | Finding the game window (DPI-aware), `OcrReader` (Windows OCR) |
+| `app/screen.py` | Finding the game window (DPI-aware), `OcrReader` (Windows OCR), the image helpers (`crop`, `prep`, `region_of`) and the `ScreenReader` scaffolding both screen readers share |
+| `app/ocrtext.py` | The OCR misread-correction tables and number parsing shared by both screen readers (`fix_digits`, `GROUPED`, `num`, `scu_amount`, fee/price letter fixes) |
 | `app/party.py`, `app/nostr.py` | Groups: codes, keys, envelope, relays (see [sharing-and-relay.md](sharing-and-relay.md)) |
 | `app/update.py` | `Updater`: signed releases from GitHub |
 | `app/server.py` | `DashboardServer`, `Broadcaster`, routes |

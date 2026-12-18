@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-
+import threading
 
 import time
 
@@ -170,3 +170,119 @@ class OcrReader:
             x1, y1 = max(r.x + r.width for r in rects), max(r.y + r.height for r in rects)
             out.append((line.text, int(x0 * scale), int(y0 * scale), int((x1 - x0) * scale), int((y1 - y0) * scale)))
         return out
+
+
+# ------------------------------------------------------------------ image helpers (BGRA bytes, no Pillow)
+def region_of(frac: tuple, w: int, h: int) -> tuple[int, int, int, int]:
+    x0, y0, x1, y1 = frac
+    return int(w * x0), int(h * y0), int(w * (x1 - x0)), int(h * (y1 - y0))
+
+
+def crop(raw: bytes, w: int, h: int, x: float, y: float, cw: float, ch: float) -> tuple[bytes, int, int]:
+    x, y = max(0, min(w - 1, int(x))), max(0, min(h - 1, int(y)))
+    cw, ch = max(1, min(w - x, int(cw))), max(1, min(h - y, int(ch)))
+    stride, row = w * 4, cw * 4
+    out = bytearray(row * ch)
+    for r in range(ch):
+        s = (y + r) * stride + x * 4
+        out[r * row:(r + 1) * row] = raw[s:s + row]
+    return bytes(out), cw, ch
+
+
+def prep(raw: bytes, w: int, h: int, light_text: bool, thr: int = 0, scale: int = 1, pad: int = 40):
+    """Grayscale -> stretch contrast (2% cut) -> dark text on white -> optional threshold -> scale -> white border.
+    The game's thin, glowing fonts are often missed by the OCR as they are; one of these versions usually reads."""
+    gray = bytes((r * 77 + g * 150 + b * 29) >> 8 for b, g, r in zip(raw[0::4], raw[1::4], raw[2::4]))
+    n = len(gray)
+    hist = [gray.count(v) for v in range(256)]
+    cut, acc, lo = n * 0.02, 0, 0
+    for v in range(256):
+        acc += hist[v]
+        if acc > cut:
+            lo = v
+            break
+    acc, hi = 0, 255
+    for v in range(255, -1, -1):
+        acc += hist[v]
+        if acc > cut:
+            hi = v
+            break
+    span = max(1, hi - lo)
+    lut = bytearray(256)
+    for v in range(256):
+        x = max(0, min(255, (v - lo) * 255 // span))
+        if light_text:
+            x = 255 - x
+        if thr:
+            x = 0 if x < thr else 255
+        lut[v] = x
+    gray = gray.translate(bytes(lut))
+    if scale > 1:
+        rows = []
+        for r in range(h):
+            src = gray[r * w:(r + 1) * w]
+            big = bytearray(w * scale)
+            for k in range(scale):
+                big[k::scale] = src
+            rows.extend([bytes(big)] * scale)
+        gray, w, h = b"".join(rows), w * scale, h * scale
+    if pad:
+        white = b"\xff" * pad
+        body = b"".join(white + gray[r * w:(r + 1) * w] + white for r in range(h))
+        w += 2 * pad
+        edge = b"\xff" * (w * pad)
+        gray, h = edge + body + edge, h + 2 * pad
+    out = bytearray(len(gray) * 4)
+    out[0::4] = gray
+    out[1::4] = gray
+    out[2::4] = gray
+    out[3::4] = b"\xff" * len(gray)
+    return bytes(out), w, h
+
+
+class ScreenReader(threading.Thread):
+    """The scaffolding shared by the screen-reading threads (mining.MiningReader, wallet.WalletReader): the
+    availability check and status, the OCR engine, the mss capture session (recreated after a failure),
+    grabbing a region of the game window, and the same-reading-twice confirmation. Each reader keeps its
+    own pacing and what it does with a reading."""
+
+    def __init__(self, name: str, stop: threading.Event):
+        super().__init__(name=name, daemon=True)
+        self.stop_event = stop
+        ok, why = available()
+        self._ok = ok
+        self.status = why if not ok else "idle"
+        self.sct = None
+        self._cand: dict = {}
+
+    def make_ocr(self):
+        """An OCR engine, or None with self.status set to why, when screen reading isn't available."""
+        try:
+            ocr = OcrReader()
+        except Exception as e:  # pragma: no cover
+            self.status = f"OCR unavailable: {e}"
+            return None
+        if not ocr.engine:
+            self.status = "no OCR language installed in Windows"
+            return None
+        return ocr
+
+    def screen(self):
+        if self.sct is None:
+            self.sct = mss.MSS() if hasattr(mss, "MSS") else mss.mss()
+        return self.sct
+
+    def drop_screen(self):
+        self.sct = None     # a grab failed: the next one starts a fresh mss session
+
+    @staticmethod
+    def grab(sct, win: dict, frac: tuple) -> tuple[bytes, int, int]:
+        x, y, cw, ch = region_of(frac, win["width"], win["height"])
+        img = sct.grab({"left": win["left"] + x, "top": win["top"] + y, "width": cw, "height": ch})
+        return bytes(img.bgra), img.width, img.height
+
+    def confirmed(self, kind: str, value) -> bool:
+        """The same reading twice in a row (a misread rarely repeats exactly)."""
+        prev = self._cand.get(kind)
+        self._cand[kind] = value
+        return prev == value

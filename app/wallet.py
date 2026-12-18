@@ -26,8 +26,9 @@ import time
 from pathlib import Path
 
 from .config import JsonFile
+from .ocrtext import GROUPED, fee_digits, zeros_for_letters
 from .parsers.common import ts_epoch
-from .screen import OcrReader, available, find_game_window, game_is_foreground, mss
+from .screen import ScreenReader, crop, find_game_window, game_is_foreground, prep
 
 log = logging.getLogger("scminelink.wallet")
 
@@ -45,74 +46,6 @@ def now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int(t % 1 * 1000):03d}Z"
 
 
-# ------------------------------------------------------------------ image helpers (BGRA bytes, no Pillow)
-def region_of(frac: tuple, w: int, h: int) -> tuple[int, int, int, int]:
-    x0, y0, x1, y1 = frac
-    return int(w * x0), int(h * y0), int(w * (x1 - x0)), int(h * (y1 - y0))
-
-
-def crop(raw: bytes, w: int, h: int, x: float, y: float, cw: float, ch: float) -> tuple[bytes, int, int]:
-    x, y = max(0, min(w - 1, int(x))), max(0, min(h - 1, int(y)))
-    cw, ch = max(1, min(w - x, int(cw))), max(1, min(h - y, int(ch)))
-    stride, row = w * 4, cw * 4
-    out = bytearray(row * ch)
-    for r in range(ch):
-        s = (y + r) * stride + x * 4
-        out[r * row:(r + 1) * row] = raw[s:s + row]
-    return bytes(out), cw, ch
-
-
-def prep(raw: bytes, w: int, h: int, light_text: bool, thr: int = 0, scale: int = 1, pad: int = 40):
-    """Grayscale -> stretch contrast (2% cut) -> dark text on white -> optional threshold -> scale -> white border.
-    The game's thin, glowing fonts are often missed by the OCR as they are; one of these versions usually reads."""
-    gray = bytes((r * 77 + g * 150 + b * 29) >> 8 for b, g, r in zip(raw[0::4], raw[1::4], raw[2::4]))
-    n = len(gray)
-    hist = [gray.count(v) for v in range(256)]
-    cut, acc, lo = n * 0.02, 0, 0
-    for v in range(256):
-        acc += hist[v]
-        if acc > cut:
-            lo = v
-            break
-    acc, hi = 0, 255
-    for v in range(255, -1, -1):
-        acc += hist[v]
-        if acc > cut:
-            hi = v
-            break
-    span = max(1, hi - lo)
-    lut = bytearray(256)
-    for v in range(256):
-        x = max(0, min(255, (v - lo) * 255 // span))
-        if light_text:
-            x = 255 - x
-        if thr:
-            x = 0 if x < thr else 255
-        lut[v] = x
-    gray = gray.translate(bytes(lut))
-    if scale > 1:
-        rows = []
-        for r in range(h):
-            src = gray[r * w:(r + 1) * w]
-            big = bytearray(w * scale)
-            for k in range(scale):
-                big[k::scale] = src
-            rows.extend([bytes(big)] * scale)
-        gray, w, h = b"".join(rows), w * scale, h * scale
-    if pad:
-        white = b"\xff" * pad
-        body = b"".join(white + gray[r * w:(r + 1) * w] + white for r in range(h))
-        w += 2 * pad
-        edge = b"\xff" * (w * pad)
-        gray, h = edge + body + edge, h + 2 * pad
-    out = bytearray(len(gray) * 4)
-    out[0::4] = gray
-    out[1::4] = gray
-    out[2::4] = gray
-    out[3::4] = b"\xff" * len(gray)
-    return bytes(out), w, h
-
-
 def read_variants(ocr, raw: bytes, w: int, h: int, light_text: bool, parse, variants):
     """OCR the crop as-is, then the prep() variants, until parse(text) gives something."""
     v = parse(ocr.read_bgra(raw, w, h))
@@ -127,9 +60,8 @@ def read_variants(ocr, raw: bytes, w: int, h: int, light_text: bool, parse, vari
 
 
 # ------------------------------------------------------------------ text parsers
-GROUPED = re.compile(r"(?<![\d.,])(\d{1,3}(?:[,.]\d{3})+)(?![\d]|[.,]\d)")
-# Some OCR reads group with spaces instead: "1 234,567" (an ordinary space or a non-breaking one). Only a
-# full 3-digit group counts, and a trailing decimal part is kept so it isn't dropped (review finding N3).
+# Some OCR reads group amounts with spaces instead: "1 234,567" (an ordinary space or a non-breaking one).
+# Only a full 3-digit group counts, and a trailing decimal part is kept so it isn't dropped (review finding N3).
 SPACED = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?)(?![\d.,])")
 LONE = re.compile(r"^\W{0,3}\s*\w?\s*(\d{1,3})\s*$")
 
@@ -159,8 +91,7 @@ def parse_fee(text: str) -> int | None:
     s = (text or "").upper()
     if "FEE" in s:
         s = s.split("FEE", 1)[1]
-    s = re.sub(r"(?<=[\d.\-])B", "8", s)
-    s = re.sub(r"(?<=\d)-(?=\d)", ".", s)
+    s = fee_digits(s)
     m = re.search(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*([KHM])?(?![A-Z])", s)
     if not m:
         return None
@@ -177,7 +108,7 @@ def parse_price(text: str) -> int | None:
     m = re.search(r"AUTO\W*(?:[¤Ä]\s*)?([\dOo][\d,.Oo]*)", text or "", re.I)
     if not m:
         return None
-    digits = re.sub(r"[,.]", "", m.group(1).replace("O", "0").replace("o", "0"))
+    digits = re.sub(r"[,.]", "", zeros_for_letters(m.group(1)))
     return int(digits) if digits.isdigit() else None
 
 
@@ -355,23 +286,21 @@ class WalletLedger:
 
 
 # ------------------------------------------------------------------ reader thread
-class WalletReader(threading.Thread):
+class WalletReader(ScreenReader):
+    """Reads the mobiGlas bottom bar (and, while it is open, the middle of the screen) every 1.5 s, only
+    while the game is in front. See the module docstring for what and why."""
     INTERVAL = 1.5        # s between reads of the bottom bar (only while the game is in front)
     ASOP_WINDOW = 120.0   # s to keep reading the middle of the screen after a Fleet Manager terminal opened
     CONFIRM = 15.0        # s - two equal balance reads within this make a reading
 
     def __init__(self, stop: threading.Event, enabled, ledger: WalletLedger, on_change, on_handle=None):
-        super().__init__(name="WalletReader", daemon=True)
+        super().__init__("WalletReader", stop)
         self.on_handle = on_handle   # called with your handle once the same one was read twice in a row
-        self.stop_event = stop
         self.enabled = enabled
         self.ledger = ledger
         self.on_change = on_change
         self.asop_until = 0.0
         self.reads = 0
-        ok, why = available()
-        self._ok = ok
-        self.status = why if not ok else "idle"
 
     def asop_opened(self):
         """A Fleet Manager terminal just loaded your ships (live log line, not a replay)."""
@@ -380,15 +309,10 @@ class WalletReader(threading.Thread):
     def run(self):
         if not self._ok:
             return
-        try:
-            ocr = OcrReader()
-        except Exception as e:  # pragma: no cover
-            self.status = f"OCR unavailable: {e}"
+        ocr = self.make_ocr()
+        if ocr is None:
             return
-        if not ocr.engine:
-            self.status = "no OCR language installed in Windows"
-            return
-        sct, tick, cand, last_handle = None, 0, None, None
+        tick, cand, last_handle = 0, None, None
         opened, confirmed = None, False      # this mobiGlas session: when it opened, balance confirmed yet?
         while not self.stop_event.wait(self.INTERVAL):
             if not self.enabled() or not game_is_foreground():
@@ -398,11 +322,9 @@ class WalletReader(threading.Thread):
             if not win:
                 continue
             try:
-                if sct is None:
-                    sct = mss.MSS() if hasattr(mss, "MSS") else mss.mss()
                 tick += 1
                 seen = {}
-                is_open, bal = read_bar(ocr, *self._grab(sct, win, BAR), seen=seen)
+                is_open, bal = read_bar(ocr, *self.grab(self.screen(), win, BAR), seen=seen)
                 self.reads += 1
                 hd = seen.get("handle")
                 if hd and hd == last_handle and self.on_handle:
@@ -424,7 +346,7 @@ class WalletReader(threading.Thread):
                 self.status = "reading the Fleet Manager" if asop else "mobiGlas open" if is_open else "watching"
                 if asop or (is_open and tick % 3 == 0):
                     changed = False
-                    for s in read_center(ocr, *self._grab(sct, win, CENTER)):
+                    for s in read_center(ocr, *self.grab(self.screen(), win, CENTER)):
                         if s["kind"] == "landing" and not is_open:
                             continue
                         changed |= self.ledger.add_sighting(s)
@@ -432,10 +354,4 @@ class WalletReader(threading.Thread):
                         self.on_change()
             except Exception:
                 log.exception("wallet read failed")
-                sct = None
-
-    @staticmethod
-    def _grab(sct, win: dict, frac: tuple) -> tuple[bytes, int, int]:
-        x, y, cw, ch = region_of(frac, win["width"], win["height"])
-        img = sct.grab({"left": win["left"] + x, "top": win["top"] + y, "width": cw, "height": ch})
-        return bytes(img.bgra), img.width, img.height
+                self.drop_screen()

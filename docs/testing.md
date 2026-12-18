@@ -36,7 +36,7 @@ the readers don't OCR the screen if the game happens to be in front.
 
 ## Testing screen reading (OCR) without the game
 Feed screenshots through the same functions the readers use: crop the region (`mining.REGION`, `wallet.BAR`) with
-`wallet.region_of` / `wallet.crop`, then call the parsers with an `OcrReader`. Loading a PNG needs Pillow, which the
+`screen.region_of` / `screen.crop`, then call the parsers with an `OcrReader`. Loading a PNG needs Pillow, which the
 app doesn't ship: install it into a scratch folder (`pip install --target <folder> pillow`). Screenshots show the
 player's handle and balance, so they stay out of the repo; tests use the OCR text instead.
 

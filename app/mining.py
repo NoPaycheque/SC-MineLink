@@ -24,8 +24,9 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from .screen import OcrReader, available, find_game_window, game_is_foreground, mss
-from .wallet import GROUPED, crop, now_iso, prep, region_of
+from .ocrtext import fix_digits, num, scu_amount
+from .screen import ScreenReader, crop, find_game_window, game_is_foreground, prep
+from .wallet import now_iso
 
 log = logging.getLogger(__name__)
 
@@ -347,23 +348,6 @@ SIG_RE = re.compile(r"(?<![\d.,])(\d{1,3}[,.]\d{3})(?![\d]|[.,]\d)")
 DIFFICULTY = ("EASY", "MEDIUM", "HARD", "EXTREME", "IMPOSSIBLE")
 
 
-def fix_digits(s: str) -> str:
-    """The HUD font's zero is slashed: the OCR reads it as ø, e, O or o. Inside numbers only."""
-    s = re.sub(r"(?<![A-Za-z])([\døØeEOo])\.\s+(\d)", r"\1.\2", s)       # "e. 13" -> "e.13"
-    return re.sub(r"(?<=[\d.,])[øØeEOo]|(?<![A-Za-z])[øØeEOo](?=[\d.,]*\d)", "0", s)
-
-
-def num(s: str) -> float | None:
-    """The first number on a scanned line. A thousands separator (read as ',' or '.') is stripped,
-    so '9,850' and '9.850' both give 9850; plain decimals like '9.85' pass through unchanged."""
-    s = fix_digits(s or "")
-    m = GROUPED.search(s)
-    if m:
-        return float(re.sub(r"[,.]", "", m.group(1)))
-    m = re.search(r"\d+(?:[.,]\d+)?", s)
-    return float(m.group().replace(",", ".")) if m else None
-
-
 def rows_of(lines: list[Line], tol: float = 0.6) -> list[tuple[int, str, list[Line]]]:
     """Group OCR lines into screen rows (same height on screen), each row's text left to right."""
     rows: list[list] = []
@@ -511,18 +495,6 @@ def parse_cargo(lines: list[Line], ores: list[str]) -> dict | None:
 
 # The amount before "SCU": the HUD's slashed zero and thin 1 / 8 read as Ø, O, E, I, L, |, B.
 SCU_RE = re.compile(r"(?:(?<=\s)|^)([0-9ØOEIL|B]+[.,][0-9ØOEIL|B]+)\s*SCU")
-SCU_DIGITS = str.maketrans("ØOEIL|B", "0001118")
-
-
-def scu_amount(s: str) -> float:
-    """An SCU amount with the HUD's misread letters translated back: a thousands separator (',' or '.') is
-    stripped, so '1,234' and '1.234' both give 1234; plain decimals like '12,5' / '12.5' give 12.5. The same
-    grouping normalisation num() does - translating first would otherwise turn '1,234' into 1.234."""
-    t = s.translate(SCU_DIGITS)
-    m = GROUPED.search(t)
-    if m:
-        return float(re.sub(r"[,.]", "", m.group(1)))
-    return float(t.replace(",", "."))
 
 
 def merge_cargo(a: dict, b: dict | None) -> dict:
@@ -779,7 +751,7 @@ MINING_SHIP_RE = re.compile(r"Prospector|_MOLE|GRIN_ROC|Golem|Arrastra|RSI_Orion
 REGION = (0.15, 0.10, 0.85, 0.92)   # the middle of the screen: signatures, the RESULTS and CARGO panels
 
 
-class MiningReader(threading.Thread):
+class MiningReader(ScreenReader):
     """Reads the middle of the screen every ~1.5 s while the game is in front (slower when nothing mining-related
     has been seen for a minute). Each read is one OCR pass of that area (~0.1 s); a RESULTS panel found is read
     again from an enlarged copy, which reads the small composition rows better."""
@@ -788,8 +760,7 @@ class MiningReader(threading.Thread):
 
     def __init__(self, stop: threading.Event, enabled, data: MiningData, ledger: MiningLedger, place, on_change,
                  player=lambda: None, share=lambda rec: None, ship=lambda: None):
-        super().__init__(name="MiningReader", daemon=True)
-        self.stop_event = stop
+        super().__init__("MiningReader", stop)
         self.enabled = enabled
         self.data = data
         self.ledger = ledger
@@ -803,10 +774,6 @@ class MiningReader(threading.Thread):
         self.results: dict | None = None       # the RESULTS panel last read
         self.cargo: dict | None = None
         self.reads = 0
-        ok, why = available()
-        self._ok = ok
-        self.status = why if not ok else "idle"
-        self._cand: dict = {}
 
     def _ores(self) -> list[str]:
         names = set()
@@ -817,27 +784,16 @@ class MiningReader(threading.Thread):
                         names.add(c["ore"])
         return sorted(names) or ["Titanium (Ore)"]
 
-    def _confirmed(self, kind: str, value) -> bool:
-        """The same reading twice in a row (a misread rarely repeats exactly)."""
-        prev = self._cand.get(kind)
-        self._cand[kind] = value
-        return prev == value
-
     def run(self):
         if not self._ok:
             return
         threading.Thread(target=self._refresh, name="MiningData", daemon=True).start()
-        try:
-            ocr = OcrReader()
-        except Exception as e:  # pragma: no cover
-            self.status = f"OCR unavailable: {e}"
-            return
-        if not ocr.engine:
-            self.status = "no OCR language installed in Windows"
+        ocr = self.make_ocr()
+        if ocr is None:
             return
         ores = self._ores()
         known = lambda v: any(v % b == 0 and v // b <= MAX_COUNT for b in self.data.bases)  # noqa: E731
-        sct, last_seen, wait = None, 0.0, self.FAST
+        last_seen, wait = 0.0, self.FAST
         while not self.stop_event.wait(wait):
             if (done := self.haul.due()):            # also while the game is in the background
                 self._emit(done)
@@ -853,16 +809,14 @@ class MiningReader(threading.Thread):
             if not win:
                 continue
             try:
-                if sct is None:
-                    sct = mss.MSS() if hasattr(mss, "MSS") else mss.mss()
-                raw, w, h = self._grab(sct, win, REGION)
+                raw, w, h = self.grab(self.screen(), win, REGION)
                 lines = ocr.lines_bgra(raw, w, h)
                 self.reads += 1
                 changed, seen = False, False
                 sig = parse_signature(lines, w, h, known)
                 if sig:
                     seen = True
-                    if self._confirmed("sig", sig) and (not self.signature or self.signature["value"] != sig
+                    if self.confirmed("sig", sig) and (not self.signature or self.signature["value"] != sig
                                                         or time.time() - self.signature["t"] > 30):
                         self.signature = {"value": sig, "ts": now_iso(), "t": time.time(), "place": self.place()}
                         changed = True
@@ -871,7 +825,7 @@ class MiningReader(threading.Thread):
                     seen = True
                     res = merge_results(res, self._reread_results(ocr, raw, w, h, lines, ores))
                     key = (res["rock"], res["mass"], len(res["comp"]))
-                    if self._confirmed("res", key) and res != self.results:
+                    if self.confirmed("res", key) and res != self.results:
                         self.results = res
                         if res["rock"] and res["mass"]:
                             scan = {"ts": now_iso(), "place": self.place(), **res}
@@ -894,7 +848,7 @@ class MiningReader(threading.Thread):
                 if cargo:
                     seen = True
                     settled = {k: v for k, v in (self.cargo or {}).items() if k != "ts"}
-                    if self._confirmed("cargo", json.dumps(cargo)) and cargo != settled:
+                    if self.confirmed("cargo", json.dumps(cargo)) and cargo != settled:
                         self.cargo = {**cargo, "ts": now_iso()}
                         self.haul.cargo(cargo)
                         changed = True
@@ -910,7 +864,7 @@ class MiningReader(threading.Thread):
                     self.on_change()
             except Exception:
                 log.exception("mining read failed")
-                sct = None
+                self.drop_screen()
 
     def mining_ship(self) -> bool:
         """In a mining ship (Prospector, MOLE, ROC, Golem, Arrastra, Orion), or the log hasn't said which ship yet."""
@@ -958,9 +912,3 @@ class MiningReader(threading.Thread):
 
     def _refresh(self):
         self.data.refresh_loop(self.stop_event, self.on_change)
-
-    @staticmethod
-    def _grab(sct, win: dict, frac: tuple) -> tuple[bytes, int, int]:
-        x, y, cw, ch = region_of(frac, win["width"], win["height"])
-        img = sct.grab({"left": win["left"] + x, "top": win["top"] + y, "width": cw, "height": ch})
-        return bytes(img.bgra), img.width, img.height
