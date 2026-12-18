@@ -15,8 +15,8 @@ from .mining import MiningData, MiningLedger, MiningReader, clean_record
 from .parsers import LineParser
 from .parsers.common import ts_epoch
 from .places import pretty_dest
-from .party import (AVAILABLE as PARTY_AVAILABLE, GroupNet, ShareQueue, make_invite, new_code, normalize_code,
-                    parse_invite, valid_code)
+from .party import (AVAILABLE as PARTY_AVAILABLE, PENDING_CAP, GroupNet, ShareQueue, make_invite, new_code,
+                    normalize_code, parse_invite, valid_code)
 from .procmon import ProcessMonitor
 from .server import Broadcaster, DashboardServer, static_fingerprint
 from .state import MineState

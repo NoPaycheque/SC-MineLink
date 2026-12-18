@@ -3,6 +3,35 @@
 All notable changes to SC MineLink. Each entry says what changed and why. `tools/release.py publish` uses the
 section for the version being released as the GitHub release notes.
 
+## [0.2.0] - 2026-12-17
+The first public release of SC MineLink. It's 0.1.0 plus the fixes from a code review before going public.
+
+### Security
+- **Other websites can no longer change SC MineLink's settings through your browser.** The dashboard server only
+  answered requests addressed to `127.0.0.1`, but a web page open in another tab could still send it a plain form
+  post. That could switch you into someone else's group (sending them your mining records) or change your settings.
+  The server now only accepts the dashboard's own JSON requests from the dashboard itself.
+  - **Why:** the dashboard listens on your PC while you browse. No page but its own should be able to control it.
+
+### Fixed
+- **The group link no longer fails every second while it's offline.** While the link to the relays was down or
+  reconnecting, a missing import made the group loop error once a second. That filled `app.log`, and records waiting
+  to be sent were never capped at 300.
+- **Ores added by a mining-data refresh are recognised right away.** The screen reader learned the ore names only
+  at startup, so after the daily data refresh a new patch's ores weren't read off rock scans and the cargo hold until
+  the app was restarted.
+- **A second copy of SC MineLink really moves to the next port.** On Windows, a second copy could bind 3980 alongside
+  the first, so a dashboard tab reached either one at random. It now takes 3981 (up to 3989) as intended. It also
+  writes its own `app.2.log` instead of emptying the first copy's log.
+- **A refused request now always gets its answer.** The server used to close the connection without reading the
+  request, and Windows then reset it, so the caller sometimes saw a dropped connection instead of the error.
+- **Better checks behind the scenes:** a regression test for the group loop and tests for the new request guard.
+
+### Changed
+- **Built-in relay list:** `nostr.mom` stopped passing messages, so `nostr.bitcoiner.social` replaces it. Groups
+  still connect with SC DataLink members, since only one relay in common is needed.
+- **The version jumps to 0.2.0** to mark the first public release (0.1.x was never published).
+
 ## [0.1.0] - 2026-12-15
 ### Added
 - **SC MineLink: the mining part of SC DataLink, as an app of its own.** For players who only want the mining tools,

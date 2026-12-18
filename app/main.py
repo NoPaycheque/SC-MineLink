@@ -19,7 +19,9 @@ def _setup_logging():
         if log_path.exists():
             log_path.replace(log_path.with_name("app.prev.log"))
     except OSError:
-        pass
+        # Another copy is running and holds app.log open (Windows won't move it): write our own log instead
+        # of emptying that copy's.
+        log_path = log_path.with_name("app.2.log")
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import queue
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 STATIC_DIR = resource_path("app", "static")
 
 MAX_BODY = 64 * 1024   # the dashboard only posts small JSON; an unbounded read is a memory hazard
+DISCARD_MAX = 1 << 20  # a refused body up to this size is read off (and dropped) so the client gets the answer
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
@@ -106,6 +108,20 @@ def make_handler(app: "Companion"):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower().strip("[]")
             return host in LOOPBACK_HOSTS
 
+        def _same_origin_post(self) -> bool:
+            """CSRF guard: any web page can send the browser a "simple" cross-origin POST (a form, or fetch with a
+            text/plain body) to 127.0.0.1, and the Host check alone lets it in. The dashboard always posts JSON, and
+            a cross-origin JSON POST needs a CORS preflight this server never grants - so only JSON is accepted,
+            and a request that says it comes from another origin is refused outright."""
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                return False
+            origin = self.headers.get("Origin")
+            if origin is None:
+                return True                       # not a browser page (tests, curl); browsers send Origin on POST
+            host = (urlparse(origin).hostname or "").lower()
+            return host in LOOPBACK_HOSTS
+
         def _body(self) -> dict | None:
             """The JSON body, or None when a 4xx was already sent: Content-Length missing its number, or
             larger than MAX_BODY (the connection is then closed, so no unread body is left on it)."""
@@ -116,8 +132,7 @@ def make_handler(app: "Companion"):
                 self.send_error(400, "bad Content-Length")
                 return None
             if n > MAX_BODY:
-                self.close_connection = True
-                self.send_error(413, "request body too large")
+                self._refuse_post(413, "request body too large")
                 return None
             if not n:
                 return {}
@@ -182,9 +197,26 @@ def make_handler(app: "Companion"):
                 return self._json(app.mining_decode(q.get("sig", ""), q.get("place", "")))
             self.send_error(404)
 
+        def _refuse_post(self, code: int, message: str | None = None):
+            """Refuse a POST. The body (up to DISCARD_MAX) is read off and thrown away first, in chunks: closing
+            a socket with unread data makes Windows reset the connection, and the client may then never see
+            the answer."""
+            try:
+                left = int(self.headers.get("Content-Length") or 0)
+                if 0 < left <= DISCARD_MAX:
+                    while left > 0:
+                        chunk = self.rfile.read(min(left, 1 << 16))
+                        if not chunk:
+                            break
+                        left -= len(chunk)
+            except (ValueError, OSError):
+                pass
+            self.close_connection = True
+            return self.send_error(code, message)
+
         def do_POST(self):
-            if not self._local_host():
-                return self.send_error(403)
+            if not self._local_host() or not self._same_origin_post():
+                return self._refuse_post(403)
             path = urlparse(self.path).path
             body = self._body()
             if body is None:
@@ -241,6 +273,18 @@ def make_handler(app: "Companion"):
     return Handler
 
 
+class _ExclusiveHTTPServer(ThreadingHTTPServer):
+    """http.server sets SO_REUSEADDR, and on Windows that lets a second process bind a port that is already in
+    use - two copies of the app would then share 3980 and the browser would reach either one. Bind exclusively,
+    so a port in use fails and the next one is tried."""
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):   # Windows
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class DashboardServer:
     """Local-only HTTP server (127.0.0.1). Takes the first free port from `port` to port+9, so a second
     copy of the app silently lands on the next port. Routes: make_handler / docs/dashboard.md."""
@@ -252,7 +296,7 @@ class DashboardServer:
         last_err = None
         for p in range(port, port + 10):
             try:
-                self.httpd = ThreadingHTTPServer(("127.0.0.1", p), make_handler(app))
+                self.httpd = _ExclusiveHTTPServer(("127.0.0.1", p), make_handler(app))
                 self.httpd.daemon_threads = True
                 self.port = p
                 break

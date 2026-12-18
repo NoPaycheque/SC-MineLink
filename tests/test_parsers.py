@@ -341,6 +341,28 @@ class ShareQueueTests(unittest.TestCase):
         q.restore([rec(i) for i in range(10, 10 + PENDING_CAP + 50)])
         self.assertEqual(len(q.pending), PENDING_CAP)     # the queue never grows past the cap
 
+    def test_party_loop_survives_a_disconnected_link(self):
+        # 0.1.0 shipped with core.py using PENDING_CAP without importing it: every second the group link wasn't
+        # connected, the loop raised NameError (log spam, and the waiting records were never capped).
+        import threading
+        import time as _time
+        from types import SimpleNamespace
+        from unittest import mock
+        from app import core
+        from app.core import Companion
+        code = "DL-AAAA-BBBB-CCCC-DDDD-EEEE"
+        stop = threading.Event()
+        state = SimpleNamespace(me={"name": "Tester"}, mining_resend=False,
+                                take_outbox=lambda: [{"k": "mine", "id": f"r{_time.time()}", "e": "haul"}])
+        fake = SimpleNamespace(stop_event=stop, state=state, _party_retry=False, party=SimpleNamespace(state="reconnecting"),
+                               settings=SimpleNamespace(get=lambda k: {"relay_url": "", "party_share": True}.get(k)),
+                               _group_code=lambda: code, _nostr_relays=lambda: ())
+        fake._party_url = ("", (), code, "Tester")       # what the loop wants: it keeps the (disconnected) link
+        threading.Timer(2.5, stop.set).start()
+        with mock.patch.object(core, "PARTY_AVAILABLE", True), mock.patch.object(core.log, "exception") as logged:
+            Companion._party_loop(fake)
+        logged.assert_not_called()
+
 
 class UpdaterTests(unittest.TestCase):
     """A local stand-in for GitHub's releases API (and its asset downloads) serves a signed release."""

@@ -1,7 +1,6 @@
 """The snapshot is re-sent on every change (up to twice a second), so every list that goes into it -
 and every list the ledgers keep - must stay bounded no matter how long a session runs."""
 import tempfile
-import threading
 import unittest
 from collections import Counter
 from pathlib import Path

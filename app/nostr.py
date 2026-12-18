@@ -39,10 +39,10 @@ KIND = 25917                 # ephemeral range: forwarded, not stored
 MAX_AGE = 10 * 60            # s - ignore events older than this (clock skew + relay delays)
 PING_EVERY = 50              # s - WebSocket ping keeps idle connections open
 MAX_FAILS = 8                # consecutive failed connects to one relay (~6 min with backoff) before giving up on it
-DEFAULT_RELAYS = [           # probed 2026-12-12: forward ephemeral events, no login/proof-of-work needed
-    "wss://nos.lol",         # (relay.damus.io, relay.nostr.band and others were down or refusing that day -
+DEFAULT_RELAYS = [           # probed 2026-12-17: forward ephemeral events, no login/proof-of-work needed
+    "wss://nos.lol",         # (relay.damus.io, relay.nostr.band, nostr.mom and others were down or refusing -
     "wss://relay.primal.net",  # public relays come and go, which is why several are used at once and the
-    "wss://nostr.mom",       # list can be edited on the Group tab)
+    "wss://nostr.bitcoiner.social",  # list can be edited on the Group tab)
     "wss://offchain.pub",
     "wss://relay.snort.social",
 ]

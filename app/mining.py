@@ -791,10 +791,12 @@ class MiningReader(ScreenReader):
         ocr = self.make_ocr()
         if ocr is None:
             return
-        ores = self._ores()
+        ores, ores_of = self._ores(), self.data.data
         known = lambda v: any(v % b == 0 and v // b <= MAX_COUNT for b in self.data.bases)  # noqa: E731
         last_seen, wait = 0.0, self.FAST
         while not self.stop_event.wait(wait):
+            if self.data.data is not ores_of:        # a newer data file arrived (refresh): its ores too
+                ores, ores_of = self._ores(), self.data.data
             if (done := self.haul.due()):            # also while the game is in the background
                 self._emit(done)
                 self.on_change()

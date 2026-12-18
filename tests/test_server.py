@@ -116,6 +116,44 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/health", host="localhost:1234")[0], 200)
         self.assertEqual(self.request("GET", "/api/health", host="[::1]:1234")[0], 200)
 
+    # ------------------------------------------------------------ port
+    def test_a_second_copy_takes_the_next_port(self):
+        # Windows' SO_REUSEADDR used to let a second server bind the same port as the first
+        other = DashboardServer(FakeApp(), self.server.port)
+        try:
+            self.assertNotEqual(other.port, self.server.port)
+        finally:
+            other.httpd.server_close()
+
+    # ------------------------------------------------------------ CSRF guard
+    def raw_post(self, path, data: bytes, headers: dict):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
+        try:
+            conn.request("POST", path, body=data, headers=headers)
+            r = conn.getresponse()
+            r.read()
+            return r.status
+        finally:
+            conn.close()
+
+    def test_cross_site_simple_post_is_refused(self):
+        # what a foreign page can send without a CORS preflight: a form or text/plain body
+        before = len(self.app.calls)
+        body = json.dumps({"action": "join", "code": "DL-AAAA-BBBB-CCCC-DDDD-EEEE"}).encode()
+        for ctype in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"):
+            self.assertEqual(self.raw_post("/api/group", body, {"Content-Type": ctype}), 403, ctype)
+        self.assertEqual(self.raw_post("/api/group", body, {}), 403)
+        # JSON with a foreign Origin (only possible after a preflight we never grant, but refuse it anyway)
+        self.assertEqual(self.raw_post("/api/group", body, {"Content-Type": "application/json",
+                                                            "Origin": "https://evil.example"}), 403)
+        self.assertEqual(len(self.app.calls), before)       # nothing reached the app
+
+    def test_dashboard_post_is_accepted(self):
+        status = self.raw_post("/api/mining_tally", b'{"action": "reset"}',
+                               {"Content-Type": "application/json; charset=utf-8",
+                                "Origin": f"http://127.0.0.1:{self.server.port}"})
+        self.assertEqual(status, 200)
+
     # ------------------------------------------------------------ POST body cap
     def test_oversized_body_is_refused(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
@@ -124,7 +162,7 @@ class ServerTests(unittest.TestCase):
             conn.putheader("Content-Length", str(MAX_BODY + 1))
             conn.putheader("Content-Type", "application/json")
             conn.endheaders()
-            conn.send(b"x" * (MAX_BODY + 1))          # the server answers 413 without reading it
+            conn.send(b"x" * (MAX_BODY + 1))          # the server drops it (never keeps it) and answers 413
             r = conn.getresponse()
             self.assertEqual(r.status, 413)
             r.read()

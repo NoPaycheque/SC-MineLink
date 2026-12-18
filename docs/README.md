@@ -82,5 +82,9 @@ GET: `/events` (SSE: `bootstrap`, `state`, `event`), `/api/health`, `/api/bootst
 POST: `/api/settings`, `/api/mining_tally`, `/api/group`, `/api/party_forget`, `/api/version`, `/api/update_check`,
 `/api/update_install`, `/api/open_dashboard`, `/api/open_folder`.
 
+Every request must be addressed to a loopback Host (DNS-rebinding guard). POSTs must also send
+`Content-Type: application/json` and, if there's an `Origin`, a loopback one (CSRF guard: a cross-site page can't
+send JSON without a CORS preflight, which the server never grants). Anything else gets 403.
+
 The snapshot (`MineState.snapshot()`) holds `me`, `location`, `ship`, `game`, `rocks_seen`, `mining`, `wallet`,
 `party`, `update`, `settings`, `default_nostr_relays`. It is re-sent on every change: keep every list in it bounded.
