@@ -125,6 +125,14 @@ class MiningOcrTests(unittest.TestCase):
         self.assertIsNone(M.num(""))
         self.assertIsNone(M.num("NASS:"))
 
+    def test_scu_amount_normalizes_grouping(self):
+        # B2: translating the misread letters first and then replacing ',' with '.' turned "1,234" into 1.234
+        self.assertEqual(M.scu_amount("1,234"), 1234)         # thousands separator read as a comma
+        self.assertEqual(M.scu_amount("1.234"), 1234)         # ... or as a dot
+        self.assertEqual(M.scu_amount("12,5"), 12.5)          # a plain decimal comma passes through
+        self.assertEqual(M.scu_amount("12.5"), 12.5)
+        self.assertEqual(M.scu_amount("Ø.5"), 0.5)            # the HUD's slashed zero still translates
+
     def test_signature(self):
         known = lambda v: v % 2000 == 0 or v % 3855 == 0   # noqa: E731
         self.assertEqual(M.parse_signature(PING_LINES, 1918, 1510, known), 8000)
@@ -175,6 +183,15 @@ class MiningLedgerTests(unittest.TestCase):
             self.assertTrue(led.add_scan(dict(rock, mass=5000, ts="c", comp=[{"ore": "Titanium (Ore)", "q": 505}])))
             self.assertEqual(led.tally("cru-l1"), [{"ore": "Titanium (Ore)", "rocks": 2, "avg_q": 400}])
             self.assertEqual(M.MiningLedger(Path(t) / "mining.json").recent(1)[0]["mass"], 5000)
+
+    def test_tally_counts_a_duplicated_comp_row_once(self):
+        # B3: a rock whose comp lists the same ore twice (a duplicated OCR row) must not drag the
+        # average towards the duplicate - one quality per scan counts
+        with tempfile.TemporaryDirectory() as t:
+            led = M.MiningLedger(Path(t) / "mining.json")
+            led.add_scan({"rock": "Titanium (Ore)", "mass": 5000, "place": "cru-l1", "ts": "a",
+                          "comp": [{"ore": "Titanium (Ore)", "q": 295}, {"ore": "Titanium (Ore)", "q": 900}]})
+            self.assertEqual(led.tally("cru-l1"), [{"ore": "Titanium (Ore)", "rocks": 1, "avg_q": 295}])
 
 
 class QuantumDestinationTests(unittest.TestCase):

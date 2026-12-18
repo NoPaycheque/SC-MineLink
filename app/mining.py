@@ -473,13 +473,24 @@ def parse_cargo(lines: list[Line], ores: list[str]) -> dict | None:
             # the quality sits in a small red box that reads badly: only a believable 3-4 digit number counts
             q = int(qm.group(1)) if qm and ore != "Inert Materials" else None
             out["items"].append({"ore": ore, "q": q if q is not None and 100 <= q <= 1000 else None,
-                                 "scu": float(sm.group(1).translate(SCU_DIGITS).replace(",", "."))})
+                                 "scu": scu_amount(sm.group(1))})
     return out
 
 
 # The amount before "SCU": the HUD's slashed zero and thin 1 / 8 read as Ø, O, E, I, L, |, B.
 SCU_RE = re.compile(r"(?:(?<=\s)|^)([0-9ØOEIL|B]+[.,][0-9ØOEIL|B]+)\s*SCU")
 SCU_DIGITS = str.maketrans("ØOEIL|B", "0001118")
+
+
+def scu_amount(s: str) -> float:
+    """An SCU amount with the HUD's misread letters translated back: a thousands separator (',' or '.') is
+    stripped, so '1,234' and '1.234' both give 1234; plain decimals like '12,5' / '12.5' give 12.5. The same
+    grouping normalisation num() does - translating first would otherwise turn '1,234' into 1.234."""
+    t = s.translate(SCU_DIGITS)
+    m = GROUPED.search(t)
+    if m:
+        return float(re.sub(r"[,.]", "", m.group(1)))
+    return float(t.replace(",", "."))
 
 
 def merge_cargo(a: dict, b: dict | None) -> dict:
@@ -566,7 +577,10 @@ class MiningLedger:
         c = Counter(s["rock"] for s in rows)
         out = []
         for ore, n in c.most_common():
-            qs = [x["q"] for s in rows if s["rock"] == ore for x in s.get("comp", []) if x["ore"] == ore and x.get("q")]
+            # one quality per scan: a rock whose comp lists the same ore twice (a duplicated OCR row) must
+            # not drag the average towards that entry
+            qs = [q for s in rows if s["rock"] == ore
+                  if (q := next((x["q"] for x in s.get("comp", []) if x.get("ore") == ore and x.get("q")), None))]
             out.append({"ore": ore, "rocks": n, "avg_q": round(sum(qs) / len(qs)) if qs else None})
         return out
 

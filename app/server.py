@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 
 STATIC_DIR = resource_path("app", "static")
 
+MAX_BODY = 64 * 1024   # the dashboard only posts small JSON; an unbounded read is a memory hazard
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
 
 def static_fingerprint() -> str:
     """A short hash of the dashboard's files. An open tab reloads itself when this changes - not only when the
@@ -96,8 +99,26 @@ def make_handler(app: "Companion"):
             self.end_headers()
             self.wfile.write(body)
 
-        def _body(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+        def _local_host(self) -> bool:
+            """DNS-rebinding guard: the server binds 127.0.0.1 only, but a page on an attacker's domain could
+            still reach it through the browser if that domain resolved to loopback. Answer only requests
+            addressed to a loopback name."""
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower().strip("[]")
+            return host in LOOPBACK_HOSTS
+
+        def _body(self) -> dict | None:
+            """The JSON body, or None when a 4xx was already sent: Content-Length missing its number, or
+            larger than MAX_BODY (the connection is then closed, so no unread body is left on it)."""
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self.close_connection = True
+                self.send_error(400, "bad Content-Length")
+                return None
+            if n > MAX_BODY:
+                self.close_connection = True
+                self.send_error(413, "request body too large")
+                return None
             if not n:
                 return {}
             try:
@@ -124,6 +145,8 @@ def make_handler(app: "Companion"):
 
         # ------------------------------------------------------------ routes
         def do_GET(self):
+            if not self._local_host():
+                return self.send_error(403)
             path = urlparse(self.path).path
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             if path == "/favicon.ico":                      # browsers ask here on their own
@@ -160,8 +183,12 @@ def make_handler(app: "Companion"):
             self.send_error(404)
 
         def do_POST(self):
+            if not self._local_host():
+                return self.send_error(403)
             path = urlparse(self.path).path
             body = self._body()
+            if body is None:
+                return None
             if path == "/api/settings":
                 return self._json(app.update_settings(body))
             if path == "/api/mining_tally":

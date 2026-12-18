@@ -1,6 +1,7 @@
 """Watches StarCitizen.exe: running or not, plus live CPU / RAM samples for the perf tab."""
 from __future__ import annotations
 
+import logging
 import subprocess
 import threading
 import time
@@ -10,7 +11,10 @@ try:
 except ImportError:  # psutil is optional; fall back to tasklist (no CPU/RAM samples)
     psutil = None
 
+log = logging.getLogger("scminelink.procmon")
+
 PROC_NAME = "StarCitizen.exe"
+ERR_LOG_EVERY = 60.0   # s - a persistently failing sample must not flood the log every interval
 
 
 class ProcessMonitor(threading.Thread):
@@ -25,6 +29,13 @@ class ProcessMonitor(threading.Thread):
         self.interval = interval
         self._proc = None
         self._exe: tuple[int, str] | None = None   # (pid, full path of StarCitizen.exe) - read once per process
+        self._last_err = 0.0
+
+    def _note_error(self, e: Exception):
+        """Throttled: log what went wrong, at most once a minute, instead of swallowing it silently."""
+        if time.time() - self._last_err > ERR_LOG_EVERY:
+            self._last_err = time.time()
+            log.warning("process monitor: %s: %s", e.__class__.__name__, e)
 
     def _find(self):
         if self._proc is not None:
@@ -53,6 +64,7 @@ class ProcessMonitor(threading.Thread):
     def run(self):
         ncpu = (psutil.cpu_count() if psutil else 1) or 1
         while not self.stop_event.is_set():
+            got = None   # (running, info, sample) once a reading is complete
             try:
                 if psutil:
                     p = self._find()
@@ -61,15 +73,27 @@ class ProcessMonitor(threading.Thread):
                             cpu = p.cpu_percent(None) / ncpu
                             rss = p.memory_info().rss / (1024 * 1024)
                         info = {"pid": p.pid, "cpu": round(cpu, 1), "ram_mb": round(rss), "exe": self._exe_of(p)}
-                        self.on_status(True, info)
-                        self.on_sample({"t": time.time(), "cpu": round(cpu, 1), "ram_mb": round(rss)})
+                        got = (True, info, {"t": time.time(), "cpu": round(cpu, 1), "ram_mb": round(rss)})
                     else:
-                        self.on_status(False, {})
+                        got = (False, {}, None)
                 else:
                     out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {PROC_NAME}", "/NH"],
                                          capture_output=True, text=True,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-                    self.on_status(PROC_NAME.lower() in out.lower(), {})
-            except Exception:  # never let monitoring kill the app
+                    got = (PROC_NAME.lower() in out.lower(), {}, None)
+            except Exception as e:  # never let monitoring kill the app
                 self._proc = None
+                self._note_error(e)
+            if got is None:
+                self.stop_event.wait(self.interval)
+                continue
+            running, info, perf = got
+            try:
+                # callbacks run outside the monitoring try above: a dashboard hiccup shouldn't be logged
+                # as a psutil failure, and shouldn't cost us the process we just found
+                self.on_status(running, info)
+                if perf:
+                    self.on_sample(perf)
+            except Exception as e:
+                self._note_error(e)
             self.stop_event.wait(self.interval)
