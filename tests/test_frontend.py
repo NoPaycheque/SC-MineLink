@@ -27,6 +27,12 @@ class ConnectHardeningTests(unittest.TestCase):
     def test_app_js_exists(self):
         self.assertTrue(APP_JS.is_file(), f"missing {APP_JS}")
 
+    def test_stale_spawn_data_is_surfaced(self):
+        # R1: a failed mining-data refresh is the only sign a new patch's signatures may be missing
+        src = APP_JS.read_text(encoding="utf-8")
+        self.assertIn("M.data.stale", src)
+        self.assertIn("refresh failed", src)
+
     def test_stale_stream_closed_before_new_one(self):
         body = _sse_section()
         # connect() must close the previous EventSource before creating a new one.

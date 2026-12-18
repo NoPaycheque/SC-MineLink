@@ -2,10 +2,13 @@
 
 The OCR lines are what Windows OCR really returned for in-game screenshots of a Prospector's HUD (4K), including
 its misreads (NASS for MASS, ø/e for a slashed zero, '1' for the '/' in the cargo line)."""
+import io
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from app import mining as M
 from app.parsers import LineParser
@@ -192,6 +195,54 @@ class MiningLedgerTests(unittest.TestCase):
             led.add_scan({"rock": "Titanium (Ore)", "mass": 5000, "place": "cru-l1", "ts": "a",
                           "comp": [{"ore": "Titanium (Ore)", "q": 295}, {"ore": "Titanium (Ore)", "q": 900}]})
             self.assertEqual(led.tally("cru-l1"), [{"ore": "Titanium (Ore)", "rocks": 1, "avg_q": 295}])
+
+
+class RefreshLoopTests(unittest.TestCase):
+    """MiningData.refresh_loop: a failed spawn-data fetch retries with backoff instead of leaving the whole
+    session on stale data, and data_info() tells the Mining tab when the last check failed."""
+
+    NEWER = json.dumps({"game_version": "9.9.9", "built": "test", "locations": {}}).encode()
+
+    def test_retries_until_a_fetch_succeeds(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = M.MiningData(Path(t) / "cache" / "mining.json")
+            changes = []
+            with mock.patch("urllib.request.urlopen",
+                            side_effect=[OSError("offline"), OSError("offline"), io.BytesIO(self.NEWER)]):
+                d.refresh_loop(threading.Event(), lambda: changes.append(1), delays=(0.001,) * 3)
+            self.assertEqual(d.version, "9.9.9")               # the third attempt's data was taken
+            self.assertEqual(changes, [1])
+            self.assertFalse(d.data_info()["stale"])
+            self.assertTrue((Path(t) / "cache" / "mining.json").exists())
+
+    def test_gives_up_after_the_last_retry_and_says_so(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = M.MiningData(Path(t) / "cache" / "mining.json")
+            with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")) as up:
+                d.refresh_loop(threading.Event(), lambda: None, delays=(0.001,) * 3)
+            self.assertEqual(up.call_count, 4)                 # the first try plus the three retries
+            info = d.data_info()
+            self.assertTrue(info["stale"])
+            self.assertEqual(info["version"], d.version)      # still on the bundled data
+
+    def test_fresh_cache_means_no_fetch_and_no_retry(self):
+        with tempfile.TemporaryDirectory() as t:
+            cache = Path(t) / "cache" / "mining.json"
+            cache.parent.mkdir(parents=True)
+            cache.write_bytes(M._bundled_path().read_bytes())  # a cache from moments ago
+            d = M.MiningData(cache)
+            with mock.patch("urllib.request.urlopen") as up:
+                d.refresh_loop(threading.Event(), lambda: None, delays=(0.001,))
+            up.assert_not_called()
+            self.assertFalse(d.data_info()["stale"])
+
+    def test_data_info_reports_version_and_build(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = M.MiningData(Path(t) / "cache" / "mining.json")
+            info = d.data_info()
+            self.assertEqual(info["version"], d.version)
+            self.assertIn("built", info)
+            self.assertFalse(info["stale"])                    # nothing failed yet
 
 
 class QuantumDestinationTests(unittest.TestCase):

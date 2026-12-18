@@ -31,6 +31,7 @@ log = logging.getLogger(__name__)
 
 DATA_URL = "https://raw.githubusercontent.com/NoPaycheque/SC-MineLink/main/app/data/mining.json"
 REFRESH_S = 24 * 3600
+RETRY_AFTER = (600, 3600, 21600)   # s after a failed refresh to try again (10 min, 1 h, 6 h), then give up
 MAX_COUNT = 32          # the most rocks / pieces one signature is decoded into
 
 # Where the game's quantum-travel destinations point (Game.log "selected point X as their destination").
@@ -56,6 +57,14 @@ class MiningData:
         if newer and self._key(newer) > self._key(self.data):
             self.data = newer
         self._index()
+        # when the data was last confirmed current (a successful fetch, or the cache's own age) and when a
+        # fetch last failed - the Mining tab shows a note when the failure is the more recent of the two
+        self.refreshed = 0.0
+        self.refresh_failed = 0.0
+        try:
+            self.refreshed = self.cache.stat().st_mtime
+        except OSError:
+            pass
 
     @staticmethod
     def _load(p: Path) -> dict | None:
@@ -108,14 +117,37 @@ class MiningData:
                 return False
             self.cache.parent.mkdir(parents=True, exist_ok=True)
             self.cache.write_bytes(raw)
+            self.refreshed = time.time()
             if self._key(d) > self._key(self.data):
                 self.data = d
                 self._index()
                 log.info("mining data updated to %s", self.version)
                 return True
         except Exception as e:  # noqa: BLE001 - offline etc.: the bundled data still works
+            self.refresh_failed = time.time()
             log.info("mining data refresh failed: %s", e)
         return False
+
+    def refresh_loop(self, stop: threading.Event, on_change=None, delays=RETRY_AFTER):
+        """Fetch at startup, then retry with backoff after a failed fetch: one offline minute at launch must
+        not mean running a whole session on stale spawn data. Returns when the data is current, a fetch
+        failed for the last time, or `stop` is set."""
+        for delay in (0.0, *delays):
+            if stop.wait(delay):
+                return
+            failed_before = self.refresh_failed
+            if self.refresh():
+                if on_change:
+                    on_change()
+                return
+            if self.refresh_failed == failed_before:
+                return               # the cache was fresh enough: no fetch happened, nothing to retry
+
+    def data_info(self) -> dict:
+        """Spawn-data provenance for the Mining tab: which patch it's for, when it was last refreshed, and
+        whether the last check failed (a failed check can mean a new patch's signatures are missing)."""
+        return {"version": self.version, "built": str(self.data.get("built") or ""),
+                "refreshed": self.refreshed, "stale": self.refresh_failed > self.refreshed}
 
     # ------------------------------------------------------------ places
     def place_for(self, dest: str | None) -> str | None:
@@ -924,8 +956,7 @@ class MiningReader(threading.Thread):
                                           min(h - ay + unit, unit * 2.2 * CARGO_ROWS)), ores)
 
     def _refresh(self):
-        if self.data.refresh():
-            self.on_change()
+        self.data.refresh_loop(self.stop_event, self.on_change)
 
     @staticmethod
     def _grab(sct, win: dict, frac: tuple) -> tuple[bytes, int, int]:

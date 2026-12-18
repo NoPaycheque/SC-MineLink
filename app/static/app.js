@@ -235,7 +235,9 @@ function renderMining() {
     if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; }
     sel.value = M.picked || "auto";
   }
-  $("#mine-status").textContent = `screen reading: ${M.status} · game data ${M.data_version}`;
+  // a failed spawn-data refresh is the only sign a new patch's signatures may be missing: say so
+  const stale = M.data && M.data.stale ? " · refresh failed - a new patch's signatures may not match" : "";
+  $("#mine-status").textContent = `screen reading: ${M.status} · game data ${M.data_version}${stale}`;
   // last ping (or a number typed in)
   const T = mineDecodeTyped, sg = M.signature;
   if (T) {

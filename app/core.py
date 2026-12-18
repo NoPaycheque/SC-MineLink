@@ -526,7 +526,7 @@ class Companion:
             sig["decoded"] = d.decode(sig["value"], sig.get("place") or place)[:8]
             sig["place_name"] = (d.place_info(sig.get("place")) or {}).get("name")
         return {"status": r.status if self.settings.get("mining_ocr") else "off",
-                "data_version": d.version, "place": place, "place_name": info and info["name"],
+                "data_version": d.version, "data": d.data_info(), "place": place, "place_name": info and info["name"],
                 "place_system": info and info["system"],
                 "auto_place": d.place_for(self.state.location.get("arrived")),
                 "picked": self.settings.get("mining_place") or "auto",
